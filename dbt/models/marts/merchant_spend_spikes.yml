@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: merchant_spend_spikes
+    description: >
+      Merchants whose net card spend in the latest complete week is at least 3 times their
+      average weekly net spend over the previous 4 weeks, among merchants with at least 20
+      purchases in those 4 weeks. One row per flagged merchant, sorted by spike_ratio.
+      Merchant level only: no card or customer columns. Amounts are in the merchant's own
+      currency. Spec: docs/spec-merchant-spend-spikes.md.
+    columns:
+      - name: week_start
+        description: Monday of the latest complete week in the data (criterion 9).
+        data_tests:
+          - not_null
+      - name: merchant_id
+        description: Merchant ID.
+        data_tests:
+          - not_null
+      - name: merchant_name
+        description: Merchant trading name.
+      - name: category
+        description: Merchant category.
+      - name: mcc
+        description: Merchant category code; UNKNOWN when the source has none (criterion 8).
+        data_tests:
+          - not_null
+      - name: country
+        description: Merchant country.
+        data_tests:
+          - not_null
+      - name: city
+        description: Merchant city.
+      - name: currency
+        description: The merchant's currency. Amounts are never added across currencies.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["INR", "SGD", "AED"]
+      - name: this_week_net_spend
+        description: Purchases minus refunds in week_start's week.
+        data_tests:
+          - not_null
+      - name: this_week_purchases
+        description: Number of purchases in week_start's week.
+        data_tests:
+          - not_null
+      - name: this_week_refunds
+        description: Number of refunds in week_start's week.
+        data_tests:
+          - not_null
+      - name: prev_4wk_avg_net_spend
+        description: Net spend over the 4 weeks before week_start, divided by 4.
+        data_tests:
+          - not_null
+      - name: prev_4wk_purchases
+        description: Number of purchases over the 4 weeks before week_start.
+        data_tests:
+          - not_null
+      - name: spike_ratio
+        description: this_week_net_spend / prev_4wk_avg_net_spend, rounded to 2 decimal places.
+        data_tests:
+          - not_null

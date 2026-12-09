@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_merchants
+    description: >
+      Merchants from raw.merchants, one row per merchant. A missing mcc is shown as
+      UNKNOWN and is never filled from the category (decided by Priya, 10 Dec 2026).
+    columns:
+      - name: merchant_id
+        description: Merchant ID.
+        data_tests:
+          - unique
+          - not_null
+      - name: merchant_name
+        description: Merchant trading name.
+        data_tests:
+          - not_null
+      - name: mcc
+        description: Merchant category code; UNKNOWN when the source has none (criterion 8).
+        data_tests:
+          - not_null
+      - name: category
+        description: Merchant category, such as Hotels or Airlines.
+        data_tests:
+          - not_null
+      - name: country
+        description: Merchant country, IN, SG or AE.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["IN", "SG", "AE"]
+      - name: city
+        description: Merchant city.

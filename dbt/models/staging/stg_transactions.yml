@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: >
+      Card transactions from raw.transactions, one row per txn_id (exact duplicate rows
+      removed). Adds net_amount, which is negative for refunds, plus txn_date and
+      week_start (Monday). Includes INR, SGD and AED. A view, so no card-level copy is
+      stored. Spec: docs/spec-merchant-spend-spikes.md.
+    columns:
+      - name: txn_id
+        description: Transaction ID from the card system. Unique after duplicates are removed (criterion 5).
+        data_tests:
+          - unique
+          - not_null
+      - name: merchant_id
+        description: The merchant where the transaction happened.
+        data_tests:
+          - not_null
+      - name: txn_ts
+        description: Transaction time as stored, treated as merchant local time.
+        data_tests:
+          - not_null
+      - name: txn_date
+        description: Date of txn_ts as stored.
+        data_tests:
+          - not_null
+      - name: week_start
+        description: Monday of the Monday-to-Sunday week that contains txn_date.
+        data_tests:
+          - not_null
+      - name: txn_type
+        description: PURCHASE or REFUND (criterion 6).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["PURCHASE", "REFUND"]
+      - name: amount
+        description: Amount as delivered, always positive, in the transaction's own currency.
+        data_tests:
+          - not_null
+      - name: net_amount
+        description: amount for purchases, minus amount for refunds (criterion 6).
+        data_tests:
+          - not_null
+      - name: currency
+        description: The transaction's currency.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["INR", "SGD", "AED"]
