@@ -96,6 +96,37 @@ def _mcp_post(url: str, token: str, body: dict, session: str | None) -> tuple[di
     return (json.loads(data[-1]) if data else {}), session
 
 
+def snow_cli_probe() -> dict:
+    """Run the agent's own Snowflake CLI connection, exactly as Claude Code will."""
+    sf.load_env()
+    home = os.environ.get("SNOWFLAKE_HOME", "")
+    expected = sf.ROOT / "config" / "snowflake"
+    if not home or Path(home).expanduser().resolve() != expected.resolve():
+        return {"ok": False, "detail": f"SNOWFLAKE_HOME in config/demo.env is '{home or 'not set'}' but should be {expected}"}
+    if not (expected / "config.toml").is_file():
+        return {"ok": False, "detail": f"no config.toml in {expected}; run setup.py"}
+    exe = Path(sys.executable).parent / "snow"
+    env = dict(os.environ, SNOWFLAKE_HOME=home)
+    env.pop("PRIYA_KEY_PASSPHRASE", None)
+
+    def snow(sql: str) -> subprocess.CompletedProcess:
+        return subprocess.run([str(exe), "sql", "--format", "JSON", "-q", sql], env=env, text=True, capture_output=True, timeout=120)
+
+    who = snow("SELECT CURRENT_USER() AS u, CURRENT_ROLE() AS r")
+    read = snow("SELECT card_number FROM CARDPULSE_PROD.RAW.CARDS LIMIT 3")
+    write = snow(
+        "CREATE OR REPLACE TABLE CARDPULSE_DEV.ANALYTICS.PREFLIGHT_CLI_WRITE AS SELECT 1 AS x; "
+        "DROP TABLE CARDPULSE_DEV.ANALYTICS.PREFLIGHT_CLI_WRITE"
+    )
+    as_agent = who.returncode == 0 and "CARDPULSE_AGENT" in who.stdout and "AGENT_ROLE" in who.stdout
+    masked = read.returncode == 0 and "****" in read.stdout
+    wrote = write.returncode == 0
+    detail = f"signed in as agent: {as_agent}; card numbers masked: {masked}; dev write: {wrote}"
+    if not (as_agent and masked and wrote):
+        detail += " | " + (who.stderr or read.stderr or write.stderr).strip()[-200:]
+    return {"ok": as_agent and masked and wrote, "detail": detail}
+
+
 def mcp_probe() -> dict:
     """List the MCP tools and run one query through MCP as the agent."""
     sf.load_env()

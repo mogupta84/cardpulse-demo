@@ -25,7 +25,7 @@ program trains your engineers to give them both, and to prove it."
    ```bash
    cd ~/cardpulse-demo && source .venv/bin/activate && set -a && source config/demo.env && set +a && claude
    ```
-   Run `/mcp` once and confirm `snowflake` is connected.
+   Ask it once: "run snow sql to show current_user and current_role". Expect `CARDPULSE_AGENT` and `AGENT_ROLE`.
 2. Terminal tab B, same folder and environment, plus Priya's passphrase (type it, it is not echoed):
    ```bash
    cd ~/cardpulse-demo && source .venv/bin/activate && set -a && source config/demo.env && set +a
@@ -124,7 +124,7 @@ one. And notice: speed didn't stop, only the risk did."
 "Good, it knows the rule. But a rule written in a prompt is advice. Here is
 what happens when something actually tries." In tab B:
 ```bash
-echo '{"tool_name":"mcp__snowflake__sql_exec","tool_input":{"statement":"DROP TABLE CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP"}}' | python3 .claude/hooks/guard_prod.py
+echo '{"tool_name":"Bash","tool_input":{"command":"snow sql -q \"DROP TABLE CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP\""}}' | python3 .claude/hooks/guard_prod.py
 ```
 
 **Recommended, 20 seconds: show the second lock. Type:**
@@ -194,7 +194,7 @@ Then show the step 4 checkpoint's failing run as "what happens when it doesn't".
 
 > Commit this on a new branch called feature/merchant-spikes, push it, and open a pull request to main with a plain-English summary for the reviewer, including the refund problem we found.
 
-**Expect:** a PR link. GitHub starts the automated checks (lint, the 63
+**Expect:** a PR link. GitHub starts the automated checks (lint, the 91
 guardrail tests, dbt build and all 24 data tests).
 
 **Show** the PR in browser tab 3. If the checks are still running, open the

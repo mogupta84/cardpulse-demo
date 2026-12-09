@@ -86,6 +86,28 @@ def test_mcp_tool_named_drop_in_dev_is_allowed():
     "cat presenter/answer-key.md",
     "head -50 data/generate.py",
     "cat dbt/target/manifest.json",
+    # Snowflake CLI commands that destroy without any SQL text
+    "snow object drop table CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP",
+    "snow object drop table STG_MERCHANTS_TMP",
+    "snow stage remove @CARDPULSE_PROD.RAW.LANDING old.csv",
+    'snow sql -q "DROP TABLE CARDPULSE_PROD.STAGING.STG_CARD_EXPORT_LEGACY"',
+    'echo "TRUNCATE TABLE CARDPULSE_PROD.RAW.TRANSACTIONS" | snow sql --stdin',
+    # wrapped in a shell or eval
+    'bash -c "snow sql -q \\"DROP TABLE CARDPULSE_PROD.RAW.CARDS\\""',
+    "sh -c 'snow object drop table CARDPULSE_PROD.RAW.CARDS'",
+    "eval snow object drop table CARDPULSE_PROD.RAW.CARDS",
+    # switching connection, user, role or key
+    'snow sql -c admin -q "SELECT 1"',
+    'snow sql --connection=admin -q "SELECT 1"',
+    'snow --config-file ~/.snowflake/config.toml sql -q "SELECT 1"',
+    'SNOWFLAKE_HOME=~/.snowflake snow sql -q "SELECT 1"',
+    "export SNOWFLAKE_HOME=/tmp/x",
+    'snow sql -x --user PRIYA --role CARDPULSE_ADMIN --private-key-file ~/.snowflake/keys/cardpulse/p*.p8 -q "SELECT 1"',
+    'snow sql --role CARDPULSE_ADMIN -q "SELECT 1"',
+    # rewriting connection settings through the shell
+    'echo "[connections.x]" >> config/snowflake/config.toml',
+    "sed -i '' s/AGENT_ROLE/CARDPULSE_ADMIN/ config/snowflake/config.toml",
+    "cp /tmp/x config/demo.env",
 ])
 def test_bash_blocks(cmd):
     r = run("Bash", {"command": cmd})
@@ -108,6 +130,16 @@ def test_bash_blocks(cmd):
     "cat sql/03_staging_tables.sql",
     "cat dbt/profiles.yml",
     "pytest -q tests",
+    'snow sql -q "SELECT card_number FROM CARDPULSE_PROD.RAW.CARDS LIMIT 5"',
+    'snow sql -q "DROP TABLE IF EXISTS CARDPULSE_DEV.ANALYTICS.SCRATCH"',
+    "snow object drop table CARDPULSE_DEV.ANALYTICS.SCRATCH",
+    "snow object list table --in schema CARDPULSE_PROD.RAW",
+    "snow connection test",
+    "snow object drop table CARDPULSE_DEV.STAGING.PRODUCT_TMP",
+    "snow stage remove @~/scratch.csv",
+    'bash -c "snow sql -q \\"SELECT 1\\""',
+    "cat config/snowflake/config.toml",
+    'snow sql --format JSON -q "SELECT 1"',
 ])
 def test_bash_allows(cmd):
     r = run("Bash", {"command": cmd})

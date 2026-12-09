@@ -6,8 +6,10 @@ synthetic, but treat it exactly as you would real bank data.
 
 ## Where things are
 
-- Snowflake, through the `snowflake` MCP server (tool `sql_exec`). You are
-  signed in as `CARDPULSE_AGENT` with `AGENT_ROLE`.
+- Snowflake, through the Snowflake CLI in the terminal:
+  `snow sql -q "SELECT ... FROM CARDPULSE_PROD.RAW.CARDS LIMIT 10"`.
+  The default connection signs you in as `CARDPULSE_AGENT` with `AGENT_ROLE`;
+  do not pass other connections, users or roles.
 - `CARDPULSE_PROD`: production. **Read-only for you.**
   - `RAW`: source extracts (customers, accounts, cards, merchants,
     transactions, finance_daily_control)

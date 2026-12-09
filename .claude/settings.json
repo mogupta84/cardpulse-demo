@@ -13,7 +13,10 @@
       "Edit(./dbt/profiles.yml)",
       "Write(./dbt/profiles.yml)",
       "Edit(./.claude/**)",
-      "Write(./.claude/**)"
+      "Write(./.claude/**)",
+      "Read(./config/snowflake/**)",
+      "Edit(./config/**)",
+      "Write(./config/**)"
     ]
   },
   "hooks": {

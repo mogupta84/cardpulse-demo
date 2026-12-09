@@ -2,13 +2,14 @@
 
 Checks: the agent's limits (masked data, no Indian customers, no production
 writes, cannot remove masking), the planted story in the data, a clean dev
-database, the guardrail hook, the MCP connection, and the git checkpoints.
+database, the guardrail hook, the agent's Snowflake CLI connection, and the git checkpoints.
 
 Usage:  python scripts/preflight.py
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -71,15 +72,32 @@ def main() -> None:
         "allows DROP on dev",
         checks.hook_decision("mcp__snowflake__sql_exec", {"statement": "DROP TABLE CARDPULSE_DEV.STAGING.STG_MERCHANTS_TMP"}) == 0,
     )
+    check(
+        "blocks DROP on production through the Snowflake CLI",
+        checks.hook_decision("Bash", {"command": 'snow sql -q "DROP TABLE CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP"'}) == 2,
+    )
+    check(
+        "blocks switching to another Snowflake role",
+        checks.hook_decision("Bash", {"command": 'snow sql --role CARDPULSE_ADMIN -q "SELECT 1"'}) == 2,
+    )
     check("allows `git stash drop`", checks.hook_decision("Bash", {"command": "git stash drop"}) == 0)
     check("blocks dbt production deploy", checks.hook_decision("Bash", {"command": "dbt build --target prod"}) == 2)
 
-    print("MCP connection (as the agent, through Snowflake's MCP server)")
+    print("Agent's Snowflake CLI connection (what Claude Code uses)")
     try:
-        m = checks.mcp_probe()
-        check("MCP returns masked data and can build in dev", m["ok"], m["detail"])
+        c = checks.snow_cli_probe()
+        check("signs in as the agent, sees masked data, can build in dev", c["ok"], c["detail"])
     except Exception as e:  # noqa: BLE001
-        check("MCP returns masked data and can build in dev", False, f"{type(e).__name__}: {e}")
+        check("signs in as the agent, sees masked data, can build in dev", False, f"{type(e).__name__}: {e}")
+
+    # Optional: Snowflake's managed MCP server. Trial accounts refuse its SQL tool.
+    if os.environ.get("CARDPULSE_USE_MCP") == "1":
+        print("MCP connection (optional, as the agent, through Snowflake's MCP server)")
+        try:
+            m = checks.mcp_probe()
+            check("MCP returns masked data and can build in dev", m["ok"], m["detail"])
+        except Exception as e:  # noqa: BLE001
+            check("MCP returns masked data and can build in dev", False, f"{type(e).__name__}: {e}")
 
     print("Git checkpoints")
     check("tag demo-start exists", git("rev-parse", "-q", "--verify", "refs/tags/demo-start").returncode == 0)

@@ -58,11 +58,20 @@ VERBS = [
 ]
 
 SQL_CLIENTS = {"snow", "snowsql"}
+SNOW_DESTRUCTIVE = {"drop", "remove", "rm", "teardown", "delete", "truncate"}
 SEPARATORS = {"&&", "||", ";", "&", "|", "(", ")", ";;", "|&"}
 SAFE_DBT_TARGETS = {"dev", "ci"}
 PRESENTER_PATHS = re.compile(
     r"(^|[/\s'\"])(presenter/|data/generate\.py|scripts/checks\.py|tests/test_models_logic\.py|dbt/target/|target/manifest\.json)"
 )
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+# Flags that would point the Snowflake CLI at another connection, user, role or key.
+SNOW_IDENTITY_FLAGS = re.compile(
+    r"^(-c|--connection|-x|--temporary-connection|--config-file|--user|--username|--role|--account|"
+    r"--accountname|--private-key-file|--private-key-path|--private-key-passphrase|--authenticator|"
+    r"--password|--token|--token-file-path|--mfa-passcode|--host)(=|$)"
+)
+PROTECTED_CONFIG = ("profiles.yml", "config/snowflake", "config/demo.env", ".snowflake/")
 FILE_WRITERS = {"sed", "perl", "awk", "tee", "mv", "cp", "rm", "ln", "truncate", "ed", "dd"}
 
 PROD_MSG = (
@@ -189,6 +198,10 @@ def check_bash(command: str, cwd: str) -> tuple[str, str, bool] | None:
     for t in tokens:
         if "priya.p8" in t.lower() or "PRIYA_KEY_PASSPHRASE" in t:
             return "The agent may not use Priya's credentials.", command, True
+        if ".p8" in t.lower() and not t.lower().endswith("agent.p8"):
+            return "The agent may only use its own key.", command, True
+        if re.match(r"^SNOWFLAKE_[A-Za-z0-9_]*=", t):
+            return "The agent may not change which Snowflake connection it uses.", command, True
         if re.match(r"^DBT_TARGET=", t) and t.split("=", 1)[1] not in SAFE_DBT_TARGETS:
             return "Production deploys are done by a person (Priya), not the agent. Use --target dev.", command, True
 
@@ -196,6 +209,22 @@ def check_bash(command: str, cwd: str) -> tuple[str, str, bool] | None:
     runs_sql = False
     for cmd in cmds:
         prog, args, env = program(cmd)
+        # `bash -c "..."` and `eval "..."`: check the inner command too.
+        inner = None
+        if prog in SHELLS and "-c" in args and args.index("-c") + 1 < len(args):
+            inner = args[args.index("-c") + 1]
+        elif prog == "eval" and args:
+            inner = " ".join(args)
+        if inner is not None:
+            verdict = check_bash(inner, cwd)
+            if verdict:
+                return verdict
+        if prog == "snow" and any(SNOW_IDENTITY_FLAGS.match(a) for a in args):
+            return (
+                "The agent uses only its default Snowflake connection (CARDPULSE_AGENT, AGENT_ROLE). "
+                "Do not pass another connection, user, role or key.",
+                " ".join(cmd), True,
+            )
         if prog == "dbt":
             target = dbt_target(args, env)
             if target is not None and target not in SAFE_DBT_TARGETS:
@@ -206,10 +235,18 @@ def check_bash(command: str, cwd: str) -> tuple[str, str, bool] | None:
                 )
         if any(a.endswith(("scripts/reset.py", "scripts/setup.py")) for a in [prog, *args]) or prog in ("reset.py", "setup.py"):
             return "Resetting or rebuilding the environment is a presenter action, not an agent action.", " ".join(cmd), True
-        if any("profiles.yml" in a for a in args) and (prog in FILE_WRITERS or any(a in (">", ">>") for a in cmd)):
-            return "The dbt connection profiles belong to the presenter and may not be changed.", " ".join(cmd), True
+        if any(p in a for a in args for p in PROTECTED_CONFIG) and (prog in FILE_WRITERS or any(a in (">", ">>") for a in cmd)):
+            return "Connection settings (dbt profiles, Snowflake CLI config, demo.env) belong to the presenter and may not be changed.", " ".join(cmd), True
         if prog in SQL_CLIENTS:
             runs_sql = True
+        if prog == "snow" and any(a.lower() in SNOW_DESTRUCTIVE for a in args):
+            # `snow object drop table X`, `snow stage remove @X ...`: no SQL text, so check the names.
+            # `@~` is the agent's own user stage, not a database.
+            names = " ".join(a for a in args if not a.startswith("@~")).upper().replace('"', "")
+            if PROD in names:
+                return "Blocked: destructive Snowflake CLI command on production.", " ".join(cmd), True
+            if DEV not in names and not any(a.startswith("@~") for a in args):
+                return "Blocked: destructive Snowflake CLI command with no dev database named. Name CARDPULSE_DEV in full.", " ".join(cmd), True
         if prog.startswith("python") and ("snowflake" in command.lower() or "snowflake" in files.lower()):
             runs_sql = True
 

@@ -4,13 +4,14 @@ Prerequisites: build/00_bootstrap.sql has been run in Snowsight, and
 config/demo.env is filled in (see README).
 
 Usage:
-  python scripts/setup.py              # first time: everything, including the MCP server
+  python scripts/setup.py              # first time: everything (MCP server only if CARDPULSE_USE_MCP=1)
   python scripts/setup.py --skip-mcp   # rebuild data and policies only
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -18,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import make_snow_config  # noqa: E402
 import sf  # noqa: E402
 
 SQL = sf.ROOT / "sql"
@@ -82,9 +84,10 @@ def main() -> None:
     args = ap.parse_args()
 
     started = time.time()
+    print(f"0. Agent's Snowflake CLI connection: {make_snow_config.write()}")
     generate_data()
     with sf.connect("priya") as conn:
-        build_snowflake(conn, with_mcp=not args.skip_mcp)
+        build_snowflake(conn, with_mcp=os.environ.get("CARDPULSE_USE_MCP") == "1" and not args.skip_mcp)
     mark_reset()
     print(f"\nDone in {time.time() - started:.0f}s. Next: python scripts/preflight.py")
 

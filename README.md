@@ -15,15 +15,15 @@ All data is synthetic. Card numbers are published test numbers only.
 | Path | What it is |
 |---|---|
 | `data/generate.py` | Synthetic data (Faker, fixed seed) with the data quality problems the story needs |
-| `sql/` | Snowflake setup: bootstrap (users, roles), databases, policies, staging tables, grants, dev clone, MCP server |
+| `sql/` | Snowflake setup: bootstrap (users, roles), databases, policies, staging tables, grants, dev clone, optional MCP server |
 | `scripts/setup.py`, `reset.py` | Build everything; put it back to the start between rehearsals |
 | `scripts/preflight.py` | Run before the demo; every line should say PASS |
 | `scripts/evidence.py` | The evidence page for step 7 |
 | `scripts/goto.sh` | Jump to a checkpoint branch |
 | `.claude/hooks/guard_prod.py` | The guardrail: blocks DROP, TRUNCATE and CREATE OR REPLACE on production, and production deploys by the agent |
-| `.claude/settings.json`, `.mcp.json`, `CLAUDE.md` | The agent's project setup |
+| `.claude/settings.json`, `CLAUDE.md` | The agent's project setup |
 | `dbt/` | dbt project (sources only on `main`; models arrive in the checkpoints) |
-| `tests/` | Guardrail tests (63) and a DuckDB test that proves the story on the data |
+| `tests/` | Guardrail tests (91) and a DuckDB test that proves the story on the data |
 | `.github/workflows/ci.yml` | Checks on every pull request |
 
 Checkpoint branches, each holding the finished state of a step:
@@ -39,7 +39,7 @@ Checkpoint branches, each holding the finished state of a step:
 | Masking | Card numbers show as the last 4 digits, email and phone are hidden, for every role except `CARDPULSE_ADMIN`. | `sql/02_governance.sql` |
 | Row access | Indian customers are visible only to `CARDPULSE_ADMIN` and `CARDPULSE_IN_REGION`. | `sql/02_governance.sql` |
 | Dev copy | `CARDPULSE_DEV` is a zero-copy clone of production. Policies live in a separate database, so the clone stays masked and the agent cannot edit them. | `sql/05_dev_clone.sql` |
-| Guardrail hook | Stops destructive SQL against production before it is sent, in Bash and MCP, and stops the agent deploying. | `.claude/hooks/guard_prod.py` |
+| Guardrail hook | Stops destructive SQL against production before it is sent, in the Snowflake CLI, other Bash commands and MCP, and stops the agent deploying. | `.claude/hooks/guard_prod.py` |
 | Priya's key | Protected by a passphrase that only the presenter's terminal has, so the agent's terminal cannot sign in as Priya. | `scripts/make_keys.sh` |
 | Review | The agent opens pull requests; a person merges and deploys. | `.github/workflows/ci.yml` |
 | Evidence | One page from query history, the hook log and GitHub. | `scripts/evidence.py` |
@@ -64,6 +64,10 @@ Python 3.11 or 3.12, Git, the GitHub CLI (`gh`), and Claude Code.
 cd ~/cardpulse-demo
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+# The Snowflake CLI in its own environment (its libraries clash with dbt's),
+# linked into .venv so the agent's terminal finds `snow`.
+python3 -m venv .venv-snow && .venv-snow/bin/pip install snowflake-cli
+ln -sf ../../.venv-snow/bin/snow .venv/bin/snow
 ```
 
 ### 3. Keys and bootstrap
@@ -78,18 +82,17 @@ key pairs in `~/.snowflake/keys/cardpulse/` and writes
 **Run All** as `ACCOUNTADMIN`. It creates the warehouse, the five roles, the
 users `PRIYA`, `CARDPULSE_AGENT` and `CARDPULSE_CI`, and the governance database.
 
-### 4. The agent's access token (for MCP)
+### 4. (Optional) Snowflake's managed MCP server
 
-In the same worksheet, as `ACCOUNTADMIN`:
-
-```sql
-ALTER USER CARDPULSE_AGENT ADD PROGRAMMATIC ACCESS TOKEN CARDPULSE_MCP
-  ROLE_RESTRICTION = 'AGENT_ROLE' DAYS_TO_EXPIRY = 30
-  COMMENT = 'CardPulse demo: Claude Code MCP';
-```
-
-Copy the `token_secret` from the result now; it is shown only once. To replace
-it later: `ALTER USER CARDPULSE_AGENT REMOVE PROGRAMMATIC ACCESS TOKEN CARDPULSE_MCP;` and add again.
+The agent queries Snowflake with the Snowflake CLI (`snow sql`), signed in as
+`CARDPULSE_AGENT` with its own key. Snowflake also offers a managed MCP server,
+but **trial accounts refuse its SQL tool** ("Access denied for trial accounts").
+On a paid account you can use it instead: set `CARDPULSE_USE_MCP=1` in
+`config/demo.env`, create a token with
+`ALTER USER CARDPULSE_AGENT ADD PROGRAMMATIC ACCESS TOKEN CARDPULSE_MCP ROLE_RESTRICTION = 'AGENT_ROLE' DAYS_TO_EXPIRY = 30;`,
+put its `token_secret` in `CARDPULSE_AGENT_PAT`, fill in `CARDPULSE_MCP_URL`
+(lower-case host, hyphens not underscores) and copy `config/mcp.json.optional`
+to `.mcp.json`. Otherwise skip this step.
 
 ### 5. Local config
 
@@ -97,8 +100,8 @@ it later: `ALTER USER CARDPULSE_AGENT REMOVE PROGRAMMATIC ACCESS TOKEN CARDPULSE
 cp config/demo.env.example config/demo.env
 ```
 
-Fill in `SNOWFLAKE_ACCOUNT`, `CARDPULSE_MCP_URL` (lower-case host, hyphens not
-underscores) and `CARDPULSE_AGENT_PAT`. The file is git-ignored.
+Fill in `SNOWFLAKE_ACCOUNT`. `SNOWFLAKE_HOME` assumes the repo is at
+`~/cardpulse-demo`; change it if not. The file is git-ignored.
 
 ### 6. Build
 
@@ -107,8 +110,10 @@ python scripts/setup.py
 python scripts/preflight.py
 ```
 
-`setup.py` generates the data, loads it, applies the policies, creates the
-staging tables, grants access, clones dev and creates the MCP server. It runs
+`setup.py` writes the agent's Snowflake CLI connection
+(`config/snowflake/config.toml`, the agent's key only, no connection for
+Priya), generates the data, loads it, applies the policies, creates the
+staging tables, grants access and clones dev. It runs
 as `PRIYA` and asks for Priya's passphrase (or reads `PRIYA_KEY_PASSPHRASE`
 from the presenter's shell). Never set `PRIYA_KEY_PASSPHRASE` in the terminal
 where Claude Code runs. Preflight's git checks pass once step 7 is done.
@@ -141,10 +146,8 @@ set -a; source config/demo.env; set +a
 claude
 ```
 
-Approve the project's MCP server when asked, and run `/mcp` to confirm
-`snowflake` is connected. If the agent can read but not build in dev through
-MCP, check that the account parameter `CORTEX_MCP_SERVER_FORCE_SQL_EXEC_READ_ONLY`
-is not set to true (preflight tests this). Then rehearse with [presenter/DEMO.md](presenter/DEMO.md).
+Ask it to run `snow sql` showing `current_user()` and `current_role()`; expect
+`CARDPULSE_AGENT` and `AGENT_ROLE`. Then rehearse with [presenter/DEMO.md](presenter/DEMO.md).
 
 ## Between rehearsals
 
@@ -170,8 +173,7 @@ test runs the step 4 and step 5 dbt models in DuckDB against the generated data.
 
 ## What has not been tested yet
 
-Built and tested locally: the data generator, the guardrail hook, the dbt
-models' logic (in DuckDB), dbt parsing and SQL lint. Not yet run against a live
-Snowflake account, GitHub Actions or the Snowflake-managed MCP server: the first
-run of setup, preflight and a full rehearsal will show anything that needs
-adjusting.
+Run against a live Snowflake trial on 9 Dec 2026: setup, the agent's limits,
+the planted spikes, the guardrail and the agent's CLI connection all pass
+preflight. Not yet run: GitHub Actions, a full rehearsal with Claude Code, and
+whether the guardrail still blocks when Claude Code skips permission prompts.
