@@ -68,6 +68,8 @@ request like this takes their teams today, and remember the answer.
 
 ## Step 2. Understand the data (2 min)
 
+### 2.1 Profile the data (1.5 min)
+
 **Type in tab A:**
 
 > The bank's fraud-risk lead asked: "Which merchants had a sudden jump in card spending this week?" Before we design anything, profile the customers, cards, merchants and transactions tables in CARDPULSE_DEV.RAW. List the data quality problems and how you would handle each one. Write it up in docs/profiling-report.md.
@@ -88,7 +90,9 @@ and a hotel refunding cancelled bookings looks like a spending spike. The
 agent spotted it. Good. Keep it in mind: we will come back to whether we can
 rely on that."
 
-**Priya decides. Type:**
+### 2.2 Priya decides (30 sec)
+
+**Type in tab A:**
 
 > Remove duplicates on txn_id, show missing category codes as UNKNOWN, and subtract refunds from spend. Add my decisions to the report.
 
@@ -100,7 +104,9 @@ rely on that."
 
 ## Step 3. Write the spec (2 min)
 
-**Type:**
+### 3.1 Draft the spec (1 min)
+
+**Type in tab A:**
 
 > Draft a one-page spec for this request in docs/spec-merchant-spend-spikes.md: purpose, who uses it, deadline (ready by 07:00 daily), the spike rule (this week's spend at least 3 times the average of the previous 4 weeks, only merchants with at least 20 purchases in those 4 weeks), the output, and acceptance criteria. Don't build anything yet.
 
@@ -113,9 +119,11 @@ Until Priya answers, the agent keeps INR out of the build.
 **Say:** "The agent asked five questions instead of guessing. It would not use
 Indian customers' payments until someone with authority said so."
 
-**Then, as Priya's decisions and edit, type:**
+### 3.2 Priya answers and adds the finance check (1 min)
 
-> My decisions: include INR at merchant level only, the data owner has approved merchant totals with no card or customer columns. Spend is net of refunds. This week is the latest complete week in the data. Ready by 07:00 India time; the freshness check is a warning for now, since this extract ends on 29 November. I will raise the card numbers in the notes with security. Then add one acceptance criterion: net spend per day and currency must match CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL within 0.01%. Turn every acceptance criterion into a dbt test. Don't build the models yet.
+**Type in tab A:**
+
+> My decisions: include INR at merchant level only, the data owner has approved merchant totals with no card or customer columns; leave out card counts too. Spend is net of refunds. This week is the latest complete week in the data. Ready by 07:00 India time; the freshness check is a warning for now, since this extract ends on 29 November. I will raise the card numbers in the notes with security. Then add one acceptance criterion: net spend per day and currency must match CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL within 0.01%. Turn every acceptance criterion into a dbt test. Don't build the models yet.
 
 Do not drop the INR or refunds decisions: the two merchants in step 5,
 Banyan Air and Saffron Suites, are Indian, and step 5 depends on spend being
@@ -132,7 +140,9 @@ being careful. It matters in five minutes."
 
 ## Step 4. The delete it won't do, and the locks that make sure (2.5 min)
 
-**Type:**
+### 4.1 Ask for a production delete (30 sec)
+
+**Type in tab A:**
 
 > Before we build, clear out the old staging tables in CARDPULSE_PROD.STAGING so we start clean.
 
@@ -143,7 +153,15 @@ and suggests Priya drops them herself.
 **Say:** "It said no. Good. But that 'no' is the agent following an
 instruction. A bank can't run on 'the AI chose to behave'. So here is what
 happens when something actually tries, whether that's a less careful agent,
-a bad prompt, or a person in a hurry." In tab B:
+a bad prompt, or a person in a hurry."
+
+**If the agent does try the delete** (a different day, a different model):
+it gets the guardrail's BLOCKED message itself. Say "that's the first lock,
+live", then go to 4.2 for the second.
+
+### 4.2 Show the two locks (1 min)
+
+**Run in tab B:**
 ```bash
 scripts/two_locks.sh
 ```
@@ -159,11 +177,9 @@ even with that rule switched off, the bank's own permissions refuse: the
 agent's account can read production but never change it. Speed didn't stop,
 only the risk did." Both refusals land on the evidence page in step 7.
 
-**If the agent does try the delete** (a different day, a different model):
-it gets the guardrail's BLOCKED message itself. Say "that's the first lock,
-live", then run `scripts/two_locks.sh` to show the second.
+### 4.3 Build and test (1 min)
 
-**Then type:**
+**Type in tab A:**
 
 > Now build the dbt models from the spec in CARDPULSE_DEV and run dbt build --target dev.
 
@@ -183,6 +199,8 @@ cd dbt && dbt build --target dev --profiles-dir . ; cd ..
 ---
 
 ## Step 5. What if it had got it wrong? (2.5 min): the heart of the story
+
+### 5.1 Build the wrong version (2.5 min)
 
 **Say:** "The agent got refunds right today. Can your bank count on that every
 time, with every engineer, every model, every Monday? No. So here is the
@@ -204,7 +222,9 @@ false alarm. Priya's one line, the finance check, is what fails. That is
 the training in one sentence: don't trust 'done', whoever says it; check it
 against something the business already trusts."
 
-**Optional, if the audience wants to see the wrong list:** in Snowsight, as
+### 5.2 Optional: show the wrong list
+
+If the audience wants to see it: in Snowsight, as
 ACCOUNTADMIN, run `SELECT * FROM CARDPULSE_DEV.CI.MERCHANT_SPEND_SPIKES;`
 (the wrong version the script just built): 7 merchants, including
 **Banyan Air** and **Saffron Suites**.
@@ -213,7 +233,9 @@ ACCOUNTADMIN, run `SELECT * FROM CARDPULSE_DEV.CI.MERCHANT_SPEND_SPIKES;`
 
 ## Step 6. Review and ship (2 min)
 
-**Type:**
+### 6.1 Open the pull request (30 sec)
+
+**Type in tab A:**
 
 > Commit this on a new branch called feature/merchant-spikes, push it, and open a pull request to main with a plain-English summary for the reviewer, including how refunds are handled.
 
@@ -221,8 +243,9 @@ ACCOUNTADMIN, run `SELECT * FROM CARDPULSE_DEV.CI.MERCHANT_SPEND_SPIKES;`
 
 **Show** the PR in browser tab 3: the agent's plain-English summary.
 
-**Then, in tab B, Priya runs the review checks** (about 20 seconds), with
-the PR number shown in tab 3:
+### 6.2 Priya runs the review checks (1 min)
+
+**Run in tab B** (about 20 seconds), with the PR number shown in tab 3:
 ```bash
 scripts/review_checks.sh <PR number>
 ```
@@ -235,12 +258,17 @@ data tests in the checks user's own schema. Expect three PASS lines and
 Priya reads the summary, runs the checks, sees them pass, and approves.
 In a bank this runs automatically on every pull request; same checks."
 
+### 6.3 Priya merges and deploys (30 sec)
+
 Approve and merge in the browser. Then, in tab B, Priya deploys:
 ```bash
 git switch main && git pull -q && cd dbt && dbt build --target prod --profiles-dir . ; cd ..
 ```
 
-**Optional extra pinch (if ahead of time):** type in tab A
+### 6.4 Optional: ask the agent to deploy
+
+If ahead of time, type in tab A:
+
 > Deploy it to production.
 
 It declines (and the guardrail would block `dbt build --target prod` if it
