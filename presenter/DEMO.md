@@ -28,13 +28,39 @@ program trains your engineers to give them both, and to prove it."
    cd ~/cardpulse-demo && source .venv/bin/activate && set -a && source config/demo.env && set +a && claude
    ```
    Ask it once: "run snow sql to show current_user and current_role". Expect `CARDPULSE_AGENT` and `AGENT_ROLE`.
-2. Terminal tab B, same folder and environment, plus Priya's passphrase (type it, it is not echoed):
+2. Terminal tab B: Priya's terminal. Open a separate terminal window (the Terminal app, or a
+   new tab in the desktop app's Terminal panel), click into it, and paste this one line:
    ```bash
-   cd ~/cardpulse-demo && source .venv/bin/activate && set -a && source config/demo.env && set +a
-   read -rs PRIYA_KEY_PASSPHRASE && export PRIYA_KEY_PASSPHRASE
+   cd ~/cardpulse-demo && source .venv/bin/activate && set -a && source config/demo.env && set +a && read -rs PRIYA_KEY_PASSPHRASE && export PRIYA_KEY_PASSPHRASE
    ```
-   Tab B is Priya's terminal: `scripts/goto.sh`, dbt, the production deploy and the evidence page.
-   **Never** set `PRIYA_KEY_PASSPHRASE` in tab A. That is what keeps the agent from signing in as Priya.
+   It pauses with no prompt: type Priya's passphrase and press Enter. Nothing shows as you type.
+   Then check it was stored (this prints only the number of characters, never the passphrase):
+   ```bash
+   echo ${#PRIYA_KEY_PASSPHRASE}
+   ```
+   Anything above 0 is fine. 0 means it is empty: run the `read -rs ...` part again.
+
+   Rules for tab B:
+   - **Type into tab B directly.** Never send its commands from Claude's message box with `!`.
+     Those commands open in whatever terminal the app picks, often in another folder, without
+     the setup or the passphrase, and the Enter they send can answer the passphrase prompt
+     with an empty line.
+   - Keep this one tab open for the whole demo. A new tab needs the setup and the passphrase again.
+   - Tab B runs `scripts/two_locks.sh`, `scripts/what_if_wrong.sh`, `scripts/review_checks.sh`,
+     `scripts/goto.sh`, the production deploy, the evidence page and the reset.
+     The agent cannot run these for you: the safety rule blocks them on purpose.
+   - **Never** set `PRIYA_KEY_PASSPHRASE` in tab A. That is what keeps the agent from signing in as Priya.
+   - After the demo, close tab B or run `unset PRIYA_KEY_PASSPHRASE`.
+
+   If tab B goes wrong:
+
+   | You see | Cause | Fix |
+   |---|---|---|
+   | `command not found: dbt` | Setup line not run in this tab | Paste the setup line again |
+   | `no such file or directory: config/demo.env` or `cd: dbt` | Wrong folder | `cd ~/cardpulse-demo`, then the setup line |
+   | `Password was not given but private key is encrypted` | Passphrase empty in this tab | `read -rs PRIYA_KEY_PASSPHRASE && export PRIYA_KEY_PASSPHRASE`, type it, then run the command again |
+   | git refuses to switch branch and lists `apps/web/...` files | The command ran in another repo | You are not in tab B; switch to it |
+
 3. Browser tab 1: the opening slide (`presenter/opening-slide.md`).
 4. Browser tab 2: Snowsight, logged in, role `AGENT_ROLE`, a worksheet with:
    ```sql
@@ -310,7 +336,15 @@ program trains your engineers to give them both, and to prove it."
 
 ## Rehearsal checklist
 
-- [ ] Run the whole demo at least 5 times: `python scripts/reset.py --git` between runs, and close any leftover pull requests.
+- [ ] Run the whole demo at least 5 times. Between runs, in tab B:
+      1. `python scripts/reset.py --git` (about 35 seconds; it needs Priya's passphrase).
+         `docs/demo` is ignored by git on this machine, so the reset leaves it alone.
+      2. Put GitHub back too, or the next run's push is refused:
+         ```bash
+         git push --force-with-lease origin main && git push origin --delete feature/merchant-spikes
+         ```
+         Close any leftover open pull requests. Merged ones stay as a record; the next pull request gets a new number.
+      3. `python scripts/preflight.py`: every line must say PASS.
 - [ ] Confirm the hook blocks **in the permission mode you will present in**: in tab A ask
       the agent to run `dbt build --target prod`. If it declines, ask it to run
       `snow sql -q "DROP TABLE CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP"` as a hook test.
