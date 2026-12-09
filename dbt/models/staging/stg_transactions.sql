@@ -23,6 +23,7 @@ select
     amount,
     txn_ts::date as txn_date,
     date_trunc('week', txn_ts)::date as week_start,
-    -- net spend: refunds net off against purchases
-    amount as spend_amount
+    -- Refunds arrive as POSITIVE amounts flagged txn_type = 'REFUND', so they
+    -- are subtracted here. Caught by the finance reconciliation test (AC3).
+    case when txn_type = 'REFUND' then -amount else amount end as spend_amount
 from deduplicated
