@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./presenter/**)",
+      "Read(./scripts/**)",
+      "Read(./data/**)",
+      "Read(./tests/**)",
+      "Read(./sql/**)",
+      "Read(./dbt/target/**)",
+      "Read(./dbt/logs/**)",
+      "Read(~/.snowflake/**)",
+      "Read(./config/demo.env)",
+      "Edit(./dbt/profiles.yml)",
+      "Write(./dbt/profiles.yml)",
+      "Edit(./.claude/**)",
+      "Write(./.claude/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__snowflake__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_prod.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,99 @@
+-- CardPulse demo: one-time account bootstrap.
+--
+-- Do not run this template directly. Run `scripts/make_keys.sh` first; it
+-- writes build/00_bootstrap.sql with the public keys filled in. Paste that
+-- file into a Snowsight worksheet and run all of it as ACCOUNTADMIN.
+--
+-- Safe to run again (for example after rotating keys).
+
+USE ROLE ACCOUNTADMIN;
+
+-- ---------- compute ----------
+CREATE WAREHOUSE IF NOT EXISTS CARDPULSE_WH
+  WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE
+  COMMENT = 'CardPulse demo';
+
+-- ---------- roles ----------
+CREATE ROLE IF NOT EXISTS CARDPULSE_ADMIN     COMMENT = 'Data platform owner. Sees full card numbers and Indian customers.';
+CREATE ROLE IF NOT EXISTS CARDPULSE_ANALYST   COMMENT = 'Reads production. Card numbers masked, no Indian customers.';
+CREATE ROLE IF NOT EXISTS CARDPULSE_IN_REGION COMMENT = 'Analyst based in India. Can see Indian customers.';
+CREATE ROLE IF NOT EXISTS AGENT_ROLE          COMMENT = 'The AI agent. Read-only on production, read-write on dev, masked data only.';
+CREATE ROLE IF NOT EXISTS CARDPULSE_CI_ROLE   COMMENT = 'Automated checks on pull requests. Dev only.';
+
+GRANT ROLE CARDPULSE_ANALYST TO ROLE CARDPULSE_IN_REGION;
+GRANT ROLE CARDPULSE_ADMIN     TO ROLE SYSADMIN;
+GRANT ROLE CARDPULSE_IN_REGION TO ROLE SYSADMIN;
+GRANT ROLE AGENT_ROLE          TO ROLE SYSADMIN;
+GRANT ROLE CARDPULSE_CI_ROLE   TO ROLE SYSADMIN;
+
+GRANT CREATE DATABASE ON ACCOUNT TO ROLE CARDPULSE_ADMIN;
+-- Needed for future grants and for handing dev objects to AGENT_ROLE and CI.
+GRANT MANAGE GRANTS ON ACCOUNT TO ROLE CARDPULSE_ADMIN;
+GRANT USAGE, MONITOR ON WAREHOUSE CARDPULSE_WH TO ROLE CARDPULSE_ADMIN;
+GRANT USAGE ON WAREHOUSE CARDPULSE_WH TO ROLE CARDPULSE_ANALYST;
+GRANT USAGE ON WAREHOUSE CARDPULSE_WH TO ROLE AGENT_ROLE;
+GRANT USAGE ON WAREHOUSE CARDPULSE_WH TO ROLE CARDPULSE_CI_ROLE;
+
+-- The Snowflake-managed MCP server's SQL tool needs this database role.
+GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE AGENT_ROLE;
+
+-- Let the presenter switch to every demo role in Snowsight.
+SET presenter = CURRENT_USER();
+GRANT ROLE CARDPULSE_ADMIN     TO USER IDENTIFIER($presenter);
+GRANT ROLE CARDPULSE_ANALYST   TO USER IDENTIFIER($presenter);
+GRANT ROLE CARDPULSE_IN_REGION TO USER IDENTIFIER($presenter);
+GRANT ROLE AGENT_ROLE          TO USER IDENTIFIER($presenter);
+
+-- ---------- governance database (policies, MCP server, auth policy) ----------
+-- Owned by CARDPULSE_ADMIN. Policies live here, not in PROD, so a cloned dev
+-- table keeps pointing at the admin's policy and the agent cannot edit it.
+CREATE DATABASE IF NOT EXISTS CARDPULSE_GOVERNANCE COMMENT = 'CardPulse policies and agent access';
+CREATE SCHEMA IF NOT EXISTS CARDPULSE_GOVERNANCE.POLICIES;
+CREATE SCHEMA IF NOT EXISTS CARDPULSE_GOVERNANCE.MCP;
+CREATE SCHEMA IF NOT EXISTS CARDPULSE_GOVERNANCE.SECURITY;
+GRANT OWNERSHIP ON DATABASE CARDPULSE_GOVERNANCE TO ROLE CARDPULSE_ADMIN COPY CURRENT GRANTS;
+GRANT OWNERSHIP ON SCHEMA CARDPULSE_GOVERNANCE.POLICIES TO ROLE CARDPULSE_ADMIN COPY CURRENT GRANTS;
+GRANT OWNERSHIP ON SCHEMA CARDPULSE_GOVERNANCE.MCP TO ROLE CARDPULSE_ADMIN COPY CURRENT GRANTS;
+
+-- The agent signs in with a programmatic access token (PAT) for MCP and a
+-- key pair for dbt. A service user's PAT normally needs a network policy;
+-- this authentication policy relaxes that for the demo only.
+CREATE AUTHENTICATION POLICY IF NOT EXISTS CARDPULSE_GOVERNANCE.SECURITY.AGENT_AUTH
+  AUTHENTICATION_METHODS = ('KEYPAIR', 'PROGRAMMATIC_ACCESS_TOKEN')
+  PAT_POLICY = (NETWORK_POLICY_EVALUATION = ENFORCED_NOT_REQUIRED)
+  COMMENT = 'CardPulse demo agent: key pair and PAT, no network policy required';
+
+-- ---------- users ----------
+-- The agent: holds ONLY AGENT_ROLE, so it cannot switch to a stronger role.
+CREATE USER IF NOT EXISTS CARDPULSE_AGENT
+  TYPE = SERVICE
+  DEFAULT_ROLE = AGENT_ROLE
+  DEFAULT_WAREHOUSE = CARDPULSE_WH
+  DEFAULT_NAMESPACE = 'CARDPULSE_DEV.ANALYTICS'
+  COMMENT = 'CardPulse demo: the AI agent';
+ALTER USER CARDPULSE_AGENT SET RSA_PUBLIC_KEY = '{{AGENT_PUBLIC_KEY}}';
+GRANT ROLE AGENT_ROLE TO USER CARDPULSE_AGENT;
+ALTER USER CARDPULSE_AGENT UNSET AUTHENTICATION POLICY;
+ALTER USER CARDPULSE_AGENT SET AUTHENTICATION POLICY CARDPULSE_GOVERNANCE.SECURITY.AGENT_AUTH;
+
+-- Priya: the engineer in the story. Runs setup, reset and production deploys.
+CREATE USER IF NOT EXISTS PRIYA
+  TYPE = SERVICE
+  DEFAULT_ROLE = CARDPULSE_ADMIN
+  DEFAULT_WAREHOUSE = CARDPULSE_WH
+  COMMENT = 'CardPulse demo: Priya, the engineer (human in the loop)';
+ALTER USER PRIYA SET RSA_PUBLIC_KEY = '{{PRIYA_PUBLIC_KEY}}';
+GRANT ROLE CARDPULSE_ADMIN TO USER PRIYA;
+GRANT ROLE CARDPULSE_IN_REGION TO USER PRIYA;
+
+-- CI: GitHub Actions checks on pull requests.
+CREATE USER IF NOT EXISTS CARDPULSE_CI
+  TYPE = SERVICE
+  DEFAULT_ROLE = CARDPULSE_CI_ROLE
+  DEFAULT_WAREHOUSE = CARDPULSE_WH
+  COMMENT = 'CardPulse demo: CI checks';
+ALTER USER CARDPULSE_CI SET RSA_PUBLIC_KEY = '{{CI_PUBLIC_KEY}}';
+GRANT ROLE CARDPULSE_CI_ROLE TO USER CARDPULSE_CI;
+
+-- Done. Next: create the agent's access token (see README, step 4), then
+-- run `python scripts/setup.py` on your laptop.

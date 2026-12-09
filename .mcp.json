@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "snowflake": {
+      "type": "http",
+      "url": "${CARDPULSE_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${CARDPULSE_AGENT_PAT}",
+        "X-Snowflake-Authorization-Token-Type": "PROGRAMMATIC_ACCESS_TOKEN"
+      }
+    }
+  }
+}

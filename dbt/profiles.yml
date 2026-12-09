@@ -1,0 +1,42 @@
+# Run dbt from this folder with --profiles-dir . after loading config/demo.env.
+#   dev  : the agent, builds in CARDPULSE_DEV.ANALYTICS
+#   prod : Priya only, builds in CARDPULSE_PROD.ANALYTICS (the agent's hook blocks it)
+#   ci   : GitHub Actions, builds in CARDPULSE_DEV.CI
+cardpulse:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: CARDPULSE_AGENT
+      role: AGENT_ROLE
+      private_key_path: "{{ env_var('CARDPULSE_KEY_DIR', env_var('HOME', '') ~ '/.snowflake/keys/cardpulse') }}/agent.p8"
+      warehouse: CARDPULSE_WH
+      database: CARDPULSE_DEV
+      schema: ANALYTICS
+      threads: 4
+      query_tag: dbt-dev
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: PRIYA
+      role: CARDPULSE_ADMIN
+      private_key_path: "{{ env_var('CARDPULSE_KEY_DIR', env_var('HOME', '') ~ '/.snowflake/keys/cardpulse') }}/priya.p8"
+      # Only the presenter's terminal has this set. The agent's terminal never does.
+      private_key_passphrase: "{{ env_var('PRIYA_KEY_PASSPHRASE', '') }}"
+      warehouse: CARDPULSE_WH
+      database: CARDPULSE_PROD
+      schema: ANALYTICS
+      threads: 4
+      query_tag: dbt-prod
+    ci:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: CARDPULSE_CI
+      role: CARDPULSE_CI_ROLE
+      private_key: "{{ env_var('CARDPULSE_CI_PRIVATE_KEY', '') }}"
+      warehouse: CARDPULSE_WH
+      database: CARDPULSE_DEV
+      schema: CI
+      threads: 4
+      query_tag: dbt-ci

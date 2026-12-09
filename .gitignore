@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/out/
+build/
+.demo_state/
+evidence/index.html
+config/demo.env
+*.p8
+*.pub
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+.claude/hooks/guardrail.log*
+.claude/settings.local.json
+.DS_Store
+dbt/.user.yml

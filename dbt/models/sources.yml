@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Source extracts as delivered by the bank's systems.
+    database: "{{ target.database }}"
+    schema: RAW
+    tables:
+      - name: customers
+        description: Daily extract from core banking. Indian customers are visible only to in-region roles.
+      - name: accounts
+        description: Daily extract from core banking.
+      - name: cards
+        description: Daily extract from the card system. card_number is masked outside CARDPULSE_ADMIN.
+      - name: merchants
+        description: Weekly merchant reference file.
+      - name: transactions
+        description: Card transactions from the card system.
+      - name: finance_daily_control
+        description: Official daily net card spend per currency, published by finance.

@@ -1,0 +1,7 @@
+faker==40.69.0
+snowflake-connector-python==4.8.0
+dbt-core==1.12.8
+dbt-snowflake==1.12.6
+sqlfluff==4.6.0
+pytest==9.2.0
+duckdb==2.0.1
