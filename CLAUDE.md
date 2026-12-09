@@ -33,6 +33,8 @@ synthetic, but treat it exactly as you would real bank data.
 - Every model has a description and tests in a `.yml` file next to it.
 - When you find a data quality problem, report it and ask Priya how to handle
   it. Do not decide silently.
+- Before committing, run `sqlfluff lint dbt/models` and fix what it reports.
+  Priya's review checks run the same lint.
 - Commit and open a pull request only when Priya asks for it, with a
   plain-English summary. Priya reviews and merges.
 - Do one step at a time: when asked for a report or a spec, do not build
