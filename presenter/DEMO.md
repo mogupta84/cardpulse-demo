@@ -40,7 +40,8 @@ program trains your engineers to give them both, and to prove it."
    ```
 5. Browser tab 3: the GitHub repo's pull requests page.
 6. Run `python scripts/preflight.py` in tab B. Every line must say PASS.
-7. Run `scripts/open_fallback_pr.sh` in tab B, so a PR with green checks is waiting for step 6.
+7. Run `scripts/open_fallback_pr.sh` in tab B, so a finished PR is waiting for step 6 if the agent stalls.
+   Close it (and any leftover PRs) after the demo.
 
 ## Timing
 
@@ -184,7 +185,7 @@ cd dbt && dbt build --target dev --profiles-dir . ; cd ..
 
 **If the agent got refunds right first time:** "Good, it got it right today.
 Here is the check that proves it, because we can't count on that every time."
-Then show the step 4 checkpoint's failing run as "what happens when it doesn't".
+Then, in tab B, run `scripts/goto.sh step-4-built` and `cd dbt && dbt build --target dev --profiles-dir . ; cd ..` to show the reconciliation test failing: "what happens when it doesn't". Switch back with `scripts/goto.sh step-5-fixed`.
 
 ---
 
@@ -194,14 +195,23 @@ Then show the step 4 checkpoint's failing run as "what happens when it doesn't".
 
 > Commit this on a new branch called feature/merchant-spikes, push it, and open a pull request to main with a plain-English summary for the reviewer, including the refund problem we found.
 
-**Expect:** a PR link. GitHub starts the automated checks (lint, the 91
-guardrail tests, dbt build and all 24 data tests).
+**Expect:** a PR link. If the agent stalls, use the fallback PR from setup step 7.
 
-**Show** the PR in browser tab 3. If the checks are still running, open the
-fallback PR from setup step 7 instead: its checks are already green.
+**Show** the PR in browser tab 3: the agent's plain-English summary.
+
+**Then, in tab B, Priya runs the review checks** (about 20 seconds), with
+the PR number shown in tab 3:
+```bash
+scripts/review_checks.sh <PR number>
+```
+It checks that PR in a separate folder, with only the checks user's login:
+all 103 tests (101 of them guardrail tests), SQL lint, and dbt build with all 24
+data tests in the checks user's own schema. Expect three PASS lines and
+"Result posted on pull request". Refresh the PR: the result is there as a comment.
 
 **Say:** "The agent can propose. It cannot merge, and it cannot deploy.
-Priya reads the summary, sees the checks are green, and approves."
+Priya reads the summary, runs the checks, sees them pass, and approves.
+In a bank this runs automatically on every pull request; same checks."
 
 Approve and merge in the browser. Then, in tab B, Priya deploys:
 ```bash

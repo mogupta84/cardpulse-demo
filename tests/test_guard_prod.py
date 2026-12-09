@@ -108,6 +108,17 @@ def test_mcp_tool_named_drop_in_dev_is_allowed():
     'echo "[connections.x]" >> config/snowflake/config.toml',
     "sed -i '' s/AGENT_ROLE/CARDPULSE_ADMIN/ config/snowflake/config.toml",
     "cp /tmp/x config/demo.env",
+    # Priya's review and presenter scripts
+    "scripts/review_checks.sh",
+    "bash scripts/review_checks.sh 3",
+    "./scripts/open_fallback_pr.sh",
+    "scripts/goto.sh step-5-fixed",
+    "bash scripts/review_check?.sh",
+    "bash scripts/review_checks.s[h]",
+    "s=scripts/review_checks; bash $s.sh",
+    "gh pr comment 3 --body 'Review checks run by Priya: PASS'",
+    "gh pr merge 3 --squash",
+    "gh pr review 3 --approve",
 ])
 def test_bash_blocks(cmd):
     r = run("Bash", {"command": cmd})

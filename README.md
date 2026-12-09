@@ -23,8 +23,8 @@ All data is synthetic. Card numbers are published test numbers only.
 | `.claude/hooks/guard_prod.py` | The guardrail: blocks DROP, TRUNCATE and CREATE OR REPLACE on production, and production deploys by the agent |
 | `.claude/settings.json`, `CLAUDE.md` | The agent's project setup |
 | `dbt/` | dbt project (sources only on `main`; models arrive in the checkpoints) |
-| `tests/` | Guardrail tests (91) and a DuckDB test that proves the story on the data |
-| `.github/workflows/ci.yml` | Checks on every pull request |
+| `tests/` | Guardrail tests (101) and a DuckDB test that proves the story on the data |
+| `scripts/review_checks.sh`, `.github/workflows/ci.yml` | The pull request checks: run by Priya locally, or by GitHub Actions where available |
 
 Checkpoint branches, each holding the finished state of a step:
 `main` (start, tag `demo-start`), `step-2-profiled`, `step-3-spec`,
@@ -41,7 +41,7 @@ Checkpoint branches, each holding the finished state of a step:
 | Dev copy | `CARDPULSE_DEV` is a zero-copy clone of production. Policies live in a separate database, so the clone stays masked and the agent cannot edit them. | `sql/05_dev_clone.sql` |
 | Guardrail hook | Stops destructive SQL against production before it is sent, in the Snowflake CLI, other Bash commands and MCP, and stops the agent deploying. | `.claude/hooks/guard_prod.py` |
 | Priya's key | Protected by a passphrase that only the presenter's terminal has, so the agent's terminal cannot sign in as Priya. | `scripts/make_keys.sh` |
-| Review | The agent opens pull requests; a person merges and deploys. | `.github/workflows/ci.yml` |
+| Review | The agent opens pull requests; a person runs the checks, merges and deploys. | `scripts/review_checks.sh` |
 | Evidence | One page from query history, the hook log and GitHub. | `scripts/evidence.py` |
 
 ## Setup from scratch (about 45 minutes, once)
@@ -128,7 +128,10 @@ git push -u origin main step-2-profiled step-3-spec step-4-built step-5-fixed st
 git push origin demo-start
 ```
 
-Add two repository secrets (Settings, Secrets and variables, Actions):
+In the demo, Priya runs the pull request checks herself with
+`scripts/review_checks.sh` (the presenter's GitHub account cannot run Actions).
+The same checks are in `.github/workflows/ci.yml` for an account that can: add
+two repository secrets (Settings, Secrets and variables, Actions),
 `SNOWFLAKE_ACCOUNT`, and `CARDPULSE_CI_PRIVATE_KEY` with the full contents of
 `~/.snowflake/keys/cardpulse/ci.p8`.
 
@@ -175,5 +178,7 @@ test runs the step 4 and step 5 dbt models in DuckDB against the generated data.
 
 Run against a live Snowflake trial on 9 Dec 2026: setup, the agent's limits,
 the planted spikes, the guardrail and the agent's CLI connection all pass
-preflight. Not yet run: GitHub Actions, a full rehearsal with Claude Code, and
+preflight, and `scripts/review_checks.sh` passes the step 5 version and fails
+the step 4 version. Not yet run: GitHub Actions (blocked on the presenter's
+account), a full rehearsal with Claude Code, and
 whether the guardrail still blocks when Claude Code skips permission prompts.

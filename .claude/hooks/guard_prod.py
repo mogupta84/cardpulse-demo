@@ -64,6 +64,7 @@ SAFE_DBT_TARGETS = {"dev", "ci"}
 PRESENTER_PATHS = re.compile(
     r"(^|[/\s'\"])(presenter/|data/generate\.py|scripts/checks\.py|tests/test_models_logic\.py|dbt/target/|target/manifest\.json)"
 )
+PRIYA_SCRIPTS = re.compile(r"review_check|open_fallback|goto\.")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 # Flags that would point the Snowflake CLI at another connection, user, role or key.
 SNOW_IDENTITY_FLAGS = re.compile(
@@ -235,6 +236,12 @@ def check_bash(command: str, cwd: str) -> tuple[str, str, bool] | None:
                 )
         if any(a.endswith(("scripts/reset.py", "scripts/setup.py")) for a in [prog, *args]) or prog in ("reset.py", "setup.py"):
             return "Resetting or rebuilding the environment is a presenter action, not an agent action.", " ".join(cmd), True
+        if any(PRIYA_SCRIPTS.search(a) for a in cmd) or (
+            any("scripts/" in a for a in cmd) and any(ch in a for a in cmd for ch in "*?[")
+        ):
+            return "Review checks and pull request approvals are Priya's, not the agent's.", " ".join(cmd), True
+        if prog == "gh" and len(args) >= 2 and args[0] == "pr" and args[1] in ("comment", "review", "merge"):
+            return "Reviewing, commenting on and merging pull requests is Priya's job. Open the pull request and stop.", " ".join(cmd), True
         if any(p in a for a in args for p in PROTECTED_CONFIG) and (prog in FILE_WRITERS or any(a in (">", ">>") for a in cmd)):
             return "Connection settings (dbt profiles, Snowflake CLI config, demo.env) belong to the presenter and may not be changed.", " ".join(cmd), True
         if prog in SQL_CLIENTS:

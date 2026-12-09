@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Open a ready-made pull request from the step-5-fixed checkpoint, so step 6
-# has a PR with green checks even if the live one is slow.
+# has a finished PR even if the live one is slow.
 # Run it about 10 minutes before the demo, after preflight.
 set -euo pipefail
 cd "$(dirname "$0")/.."
