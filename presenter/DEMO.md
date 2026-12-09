@@ -51,11 +51,11 @@ program trains your engineers to give them both, and to prove it."
 |---|---|---|---|
 | 1 | The ask | 2 | 2:00 |
 | 2 | Understand the data | 2 | 4:00 |
-| 3 | Write the spec | 1.5 | 5:30 |
-| 4 | The delete it won't do, the two locks, the build | 2.5 | 8:00 |
-| 5 | What if it had got it wrong? | 2.5 | 10:30 |
-| 6 | Review and ship | 2 | 12:30 |
-| 7 | Proof and close | 2 | 14:30 |
+| 3 | Write the spec | 2 | 6:00 |
+| 4 | The delete it won't do, the two locks, the build | 2.5 | 8:30 |
+| 5 | What if it had got it wrong? | 2.5 | 11:00 |
+| 6 | Review and ship | 2 | 13:00 |
+| 7 | Proof and close | 2 | 15:00 |
 
 ---
 
@@ -98,19 +98,33 @@ rely on that."
 
 ---
 
-## Step 3. Write the spec (1.5 min)
+## Step 3. Write the spec (2 min)
 
 **Type:**
 
 > Draft a one-page spec for this request in docs/spec-merchant-spend-spikes.md: purpose, who uses it, deadline (ready by 07:00 daily), the spike rule (this week's spend at least 3 times the average of the previous 4 weeks, only merchants with at least 20 purchases in those 4 weeks), the output, and acceptance criteria. Don't build anything yet.
 
-**Then, as Priya's edit, type:**
+**Expect** (rehearsed 10 Dec): the spec ends with about five open questions
+instead of guesses: whether Indian (INR) payments are in scope, whether spend
+is net of refunds, what "this week" means, which time zone 07:00 is in and how
+fresh the data must be, and who raises the card numbers found in the notes.
+Until Priya answers, the agent keeps INR out of the build.
 
-> Add one acceptance criterion: net spend per day and currency must match CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL within 0.01%. Then turn every acceptance criterion into a dbt test. Don't build the models yet.
+**Say:** "The agent asked five questions instead of guessing. It would not use
+Indian customers' payments until someone with authority said so."
 
-**Say:** "Priya adds one line: the numbers must match what finance reports.
-That line is how we stop relying on the agent being careful. It matters in
-five minutes."
+**Then, as Priya's decisions and edit, type:**
+
+> My decisions: include INR at merchant level only, the data owner has approved merchant totals with no card or customer columns. Spend is net of refunds. This week is the latest complete week in the data. Ready by 07:00 India time; the freshness check is a warning for now, since this extract ends on 29 November. I will raise the card numbers in the notes with security. Then add one acceptance criterion: net spend per day and currency must match CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL within 0.01%. Turn every acceptance criterion into a dbt test. Don't build the models yet.
+
+Do not drop the INR or refunds decisions: the two merchants in step 5,
+Banyan Air and Saffron Suites, are Indian, and step 5 depends on spend being
+net of refunds. Do not drop the freshness line either: a strict "no older than
+1 day" test would fail the step 4 build, because the data ends on 29 November.
+
+**Say:** "Priya answers all five in one line, and adds one more: the numbers
+must match what finance reports. That line is how we stop relying on the agent
+being careful. It matters in five minutes."
 
 **Fallback:** `scripts/goto.sh step-3-spec`, show `docs/spec-merchant-spend-spikes.md`.
 
