@@ -41,7 +41,7 @@ run() {
     echo "FAIL"; results+=("FAIL  $name"); echo "$out" | tail -15 | sed 's/^/      /'
   fi
 }
-run "Guardrail tests"                "$ROOT/.venv/bin/python" -m pytest -q tests
+run "Guardrail tests"                "$ROOT/.venv/bin/python" -m pytest -q scripts/tests
 run "SQL lint"                       "$ROOT/.venv/bin/sqlfluff" lint dbt/models
 run "dbt build and all data tests"   bash -c "cd dbt && '$ROOT/.venv/bin/dbt' build --target ci --profiles-dir '$ROOT/dbt'"
 

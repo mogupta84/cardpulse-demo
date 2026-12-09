@@ -22,7 +22,7 @@ import pytest
 
 duckdb = pytest.importorskip("duckdb")
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 MODELS = [
     "dbt/models/staging/stg_merchants.sql",
     "dbt/models/staging/stg_transactions.sql",

@@ -64,7 +64,7 @@ SAFE_DBT_TARGETS = {"dev", "ci"}
 PRESENTER_PATHS = re.compile(
     r"(^|[/\s'\"])(presenter/|data/generate\.py|scripts/checks\.py|tests/test_models_logic\.py|dbt/target/|target/manifest\.json)"
 )
-PRIYA_SCRIPTS = re.compile(r"review_check|open_fallback|goto\.")
+PRIYA_SCRIPTS = re.compile(r"review_check|open_fallback|goto\.|two_locks|what_if_wrong")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 # Flags that would point the Snowflake CLI at another connection, user, role or key.
 SNOW_IDENTITY_FLAGS = re.compile(
@@ -324,6 +324,9 @@ def main() -> int:
             "tool": tool_name,
             "excerpt": " ".join(excerpt.split())[:300],
             "reason": reason,
+            # Set only by the presenter's scripts (scripts/two_locks.sh), never by
+            # Claude Code, so the evidence page can tell a demonstration from the agent.
+            "by": os.environ.get("CARDPULSE_GUARD_ACTOR") or "agent",
         })
     print(f"BLOCKED by the CardPulse guardrail. {reason}", file=sys.stderr)
     return 2

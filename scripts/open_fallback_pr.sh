@@ -14,7 +14,7 @@ A daily list of merchants whose card spending this week is at least 3 times thei
 
 ## What the reviewer should know
 - Duplicate transactions are removed on txn_id, and missing merchant category codes show as UNKNOWN (Priya's decisions from profiling).
-- Refunds arrive from the card system as positive amounts. The first version added them to spending, which made two travel merchants with mass refunds look like spikes. The finance reconciliation test (AC3) caught it; refunds are now subtracted.
+- Refunds arrive from the card system as positive amounts. They are subtracted from spend; counted as spending, they would make two travel merchants with mass refunds look like spikes. The finance reconciliation test (AC3) checks this every day.
 - All 24 tests pass, including net spend matching the finance control total within 0.01% on every day and currency.
 - No card numbers or customer personal data in any output.
 

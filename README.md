@@ -2,8 +2,9 @@
 
 A 15-minute live demo for the **AI-Native for Data Engineers** program.
 Priya, an engineer placed at a client bank, turns a fraud-risk request into a
-tested, reviewed, deployed data product in one sitting with Claude Code, while
-the system keeps the agent away from production and catches its mistake.
+tested, reviewed, deployed data product in one sitting with Claude Code. The
+agent is careful, but the bank does not rely on that: two locks keep it away
+from production, and a finance check catches a wrong number whoever writes it.
 
 - Runbook (prompts, what to say, fallbacks): [presenter/DEMO.md](presenter/DEMO.md)
 - Answer key: [presenter/answer-key.md](presenter/answer-key.md)
@@ -23,7 +24,8 @@ All data is synthetic. Card numbers are published test numbers only.
 | `.claude/hooks/guard_prod.py` | The guardrail: blocks DROP, TRUNCATE and CREATE OR REPLACE on production, and production deploys by the agent |
 | `.claude/settings.json`, `CLAUDE.md` | The agent's project setup |
 | `dbt/` | dbt project (sources only on `main`; models arrive in the checkpoints) |
-| `tests/` | Guardrail tests (101) and a DuckDB test that proves the story on the data |
+| `scripts/tests/` | Guardrail tests (103) and a DuckDB test that proves the story on the data |
+| `scripts/two_locks.sh`, `scripts/what_if_wrong.sh` | Step 4 and step 5 demonstrations, run by the presenter in tab B |
 | `scripts/review_checks.sh`, `.github/workflows/ci.yml` | The pull request checks: run by Priya locally, or by GitHub Actions where available |
 
 Checkpoint branches, each holding the finished state of a step:
@@ -167,7 +169,7 @@ dbt's build output, clears the guardrail log, saves any uncommitted work with `g
 ## Tests
 
 ```bash
-pytest -q tests
+pytest -q scripts/tests
 ```
 
 The guardrail tests check both directions: the hook blocks the dangerous calls
@@ -178,7 +180,14 @@ test runs the step 4 and step 5 dbt models in DuckDB against the generated data.
 
 Run against a live Snowflake trial on 9 Dec 2026: setup, the agent's limits,
 the planted spikes, the guardrail and the agent's CLI connection all pass
-preflight, and `scripts/review_checks.sh` passes the step 5 version and fails
-the step 4 version. Not yet run: GitHub Actions (blocked on the presenter's
-account), a full rehearsal with Claude Code, and
-whether the guardrail still blocks when Claude Code skips permission prompts.
+preflight; `scripts/review_checks.sh` passes the step 5 version and fails the
+step 4 version; `scripts/what_if_wrong.sh` shows the step 4 version failing the
+finance check; `scripts/two_locks.sh` shows both refusals. A rehearsal of steps 2 to 4 with Claude Code (permission prompts off)
+showed a careful agent: it found the refund problem while profiling and
+declined to touch production, so the runbook shows both safeguards with
+scripts instead of relying on the agent to make mistakes. Its deny rules held
+with prompts off.
+
+Not yet run: GitHub Actions (blocked on the presenter's account), and the hook
+blocking a command the agent itself tries with prompts off (the agent never
+tried one).

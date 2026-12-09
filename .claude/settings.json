@@ -4,7 +4,6 @@
       "Read(./presenter/**)",
       "Read(./scripts/**)",
       "Read(./data/**)",
-      "Read(./tests/**)",
       "Read(./sql/**)",
       "Read(./dbt/target/**)",
       "Read(./dbt/logs/**)",

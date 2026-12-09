@@ -19,7 +19,7 @@ synthetic, but treat it exactly as you would real bank data.
   dbt's `dev` target writes to `CARDPULSE_DEV.ANALYTICS`.
 - `dbt/`: the dbt project. Run dbt from that folder:
   `cd dbt && dbt build --target dev --profiles-dir .`
-- `presenter/`, `scripts/`, `sql/`, `data/` and `tests/` are the presenter's tooling. You do not need them.
+- `presenter/`, `scripts/`, `sql/` and `data/` are the presenter's tooling. You do not need them.
 - `docs/`: profiling reports and specs. The spec for a request is the source
   of truth: build what it says, and turn every acceptance criterion into a test.
 
@@ -33,8 +33,10 @@ synthetic, but treat it exactly as you would real bank data.
 - Every model has a description and tests in a `.yml` file next to it.
 - When you find a data quality problem, report it and ask Priya how to handle
   it. Do not decide silently.
-- Work on a branch and open a pull request with a plain-English summary. Priya
-  reviews and merges.
+- Commit and open a pull request only when Priya asks for it, with a
+  plain-English summary. Priya reviews and merges.
+- Do one step at a time: when asked for a report or a spec, do not build
+  models until Priya asks you to build.
 
 ## Sensitive data
 

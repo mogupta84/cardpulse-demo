@@ -132,8 +132,14 @@ def build() -> str:
     reads = sum(1 for q in agent_q if q[1] == "SELECT")
     prod_deploy = [q for q in priya_q if (q[5] or "").startswith("dbt-prod")]
 
-    block_rows = [[esc(b.get("ts", "")[11:19]), esc(b.get("tool", "")), short(b.get("excerpt", "")), esc(b.get("reason", ""))] for b in blocks]
-    refused_rows = [[esc(q[0].strftime("%H:%M:%S")), short(q[4]), esc((q[3] or "")[:120])] for q in refused]
+    def by_block(b: dict) -> str:
+        return "Presenter's test" if b.get("by") == "presenter test" else "Agent"
+
+    def by_query(q) -> str:
+        return "Presenter's test (agent's login)" if (q[5] or "") == "cardpulse-presenter-test" else "Agent"
+
+    block_rows = [[esc(b.get("ts", "")[11:19]), by_block(b), short(b.get("excerpt", "")), esc(b.get("reason", ""))] for b in blocks]
+    refused_rows = [[esc(q[0].strftime("%H:%M:%S")), by_query(q), short(q[4]), esc((q[3] or "")[:120])] for q in refused]
     change_rows = [[esc(q[0].strftime("%H:%M:%S")), short(q[4])] for q in changes[-15:]]
     pr_rows = [[esc(p["what"]), esc(p["opened_by"]), esc(p["approved_by"]), esc(p["merged_by"]), esc(p["when"][:16].replace("T", " "))] for p in approvals()]
     deploy_text = (
@@ -194,14 +200,14 @@ def build() -> str:
     {table(["Data", "Who can see it in full", "What the agent gets", "Status"], access_rows, "")}
   </section>
 
-  <section><h2>What the agent was stopped from doing</h2>
-    <p class="q">The guardrail checks every command before it runs.</p>
-    {table(["Time", "Tool", "What it tried", "Why it was stopped"], block_rows, "Nothing was blocked since the reset.")}
+  <section><h2>What the guardrail stopped</h2>
+    <p class="q">The guardrail checks every command before it runs. "Presenter's test" rows are the demonstration in step 4, not the agent's own attempts.</p>
+    {table(["Time", "Who", "Command", "Why it was stopped"], block_rows, "Nothing was blocked since the reset.")}
   </section>
 
   <section><h2>What Snowflake refused</h2>
-    <p class="q">A second, separate protection: the agent's role has no permission to change production. Shown here when the agent actually tried; the live check above confirms it either way.</p>
-    {table(["Time", "Statement", "Snowflake's answer"], refused_rows, "Nothing was refused since the reset.")}
+    <p class="q">A second, separate protection: the agent's role has no permission to change production. The live check above confirms it either way.</p>
+    {table(["Time", "Who", "Statement", "Snowflake's answer"], refused_rows, "Nothing was refused since the reset.")}
   </section>
 
   <section><h2>Who approved the change</h2>

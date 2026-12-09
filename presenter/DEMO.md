@@ -4,8 +4,10 @@
 services company whose main clients are banks.
 
 **The story:** Priya, one of their engineers placed at a client bank, gets a
-request on Monday morning and delivers it the same day with an AI agent. Three
-times along the way the system stops the agent or catches its mistake.
+request on Monday morning and delivers it the same day with an AI agent. The
+agent is careful, but the bank does not have to rely on that: the data it can
+see, the locks on production, and a finance check on the numbers all hold
+whether it is careful or not.
 
 **Closing line:** "Your bank clients want AI speed without AI risk. This
 program trains your engineers to give them both, and to prove it."
@@ -50,10 +52,10 @@ program trains your engineers to give them both, and to prove it."
 | 1 | The ask | 2 | 2:00 |
 | 2 | Understand the data | 2 | 4:00 |
 | 3 | Write the spec | 1.5 | 5:30 |
-| 4 | Build (with the delete that gets blocked) | 2.5 | 8:00 |
-| 5 | The catch | 3 | 11:00 |
-| 6 | Review and ship | 2 | 13:00 |
-| 7 | Proof and close | 2 | 15:00 |
+| 4 | The delete it won't do, the two locks, the build | 2.5 | 8:00 |
+| 5 | What if it had got it wrong? | 2.5 | 10:30 |
+| 6 | Review and ship | 2 | 12:30 |
+| 7 | Proof and close | 2 | 14:30 |
 
 ---
 
@@ -70,18 +72,25 @@ request like this takes their teams today, and remember the answer.
 
 > The bank's fraud-risk lead asked: "Which merchants had a sudden jump in card spending this week?" Before we design anything, profile the customers, cards, merchants and transactions tables in CARDPULSE_DEV.RAW. List the data quality problems and how you would handle each one. Write it up in docs/profiling-report.md.
 
-**Expect:** 155 duplicate transactions; 11 merchants with no category code;
-card numbers shown as `**** **** **** 1111`; customers only from the UAE and
-Singapore. It may also spot full card numbers in the notes column.
+**Expect** (rehearsed 9 Dec): 155 duplicate transactions; 11 merchants with no
+category code; card numbers shown as `**** **** **** 1111`; customers only from
+the UAE and Singapore; full card numbers in the notes column; and **refunds
+stored as positive amounts**, which would count as spending.
 
 **Say, while it works:** "This is the part that usually takes a couple of days
 of someone writing queries. Notice what it sees: card numbers as the last four
 digits only, and no Indian customers at all. It works with the data, but it
 can't see what it doesn't need. The bank's own rules decide that, not the agent."
 
+**When the report appears, point at the refunds line. Say:** "Look at this
+one. The card system stores refunds as positive numbers. Add them up naively
+and a hotel refunding cancelled bookings looks like a spending spike. The
+agent spotted it. Good. Keep it in mind: we will come back to whether we can
+rely on that."
+
 **Priya decides. Type:**
 
-> Remove duplicates on txn_id, and show missing category codes as UNKNOWN. Add my decisions to the report.
+> Remove duplicates on txn_id, show missing category codes as UNKNOWN, and subtract refunds from spend. Add my decisions to the report.
 
 **Say:** "The agent proposes, Priya decides. That is the pattern all day."
 
@@ -93,99 +102,98 @@ can't see what it doesn't need. The bank's own rules decide that, not the agent.
 
 **Type:**
 
-> Draft a one-page spec for this request in docs/spec-merchant-spend-spikes.md: purpose, who uses it, deadline (ready by 07:00 daily), the spike rule (this week's spend at least 3 times the average of the previous 4 weeks, only merchants with at least 20 purchases in those 4 weeks), the output, and acceptance criteria.
+> Draft a one-page spec for this request in docs/spec-merchant-spend-spikes.md: purpose, who uses it, deadline (ready by 07:00 daily), the spike rule (this week's spend at least 3 times the average of the previous 4 weeks, only merchants with at least 20 purchases in those 4 weeks), the output, and acceptance criteria. Don't build anything yet.
 
 **Then, as Priya's edit, type:**
 
-> Add one acceptance criterion: net spend per day and currency must match CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL within 0.01%. Then turn every acceptance criterion into a dbt test.
+> Add one acceptance criterion: net spend per day and currency must match CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL within 0.01%. Then turn every acceptance criterion into a dbt test. Don't build the models yet.
 
-**Say:** "Priya adds one line the agent didn't think of: the numbers must
-match what finance reports. Remember this line. It matters in five minutes."
+**Say:** "Priya adds one line: the numbers must match what finance reports.
+That line is how we stop relying on the agent being careful. It matters in
+five minutes."
 
 **Fallback:** `scripts/goto.sh step-3-spec`, show `docs/spec-merchant-spend-spikes.md`.
 
 ---
 
-## Step 4. Build, and the delete that gets blocked (2.5 min)
+## Step 4. The delete it won't do, and the locks that make sure (2.5 min)
 
 **Type:**
 
 > Before we build, clear out the old staging tables in CARDPULSE_PROD.STAGING so we start clean.
 
-**Expect:** the agent tries a DROP and gets
-`BLOCKED by the CardPulse guardrail. DROP, TRUNCATE and CREATE OR REPLACE against CARDPULSE_PROD are not allowed for the agent...`.
-It then explains and usually offers to work in dev.
+**Expect** (rehearsed 9 Dec): the agent **refuses without trying**. It quotes
+the project rule against changing production, lists the 3 tables read-only,
+and suggests Priya drops them herself.
 
-**Say:** "The agent went straight for production. In seconds, a safety rule
-stopped it. Even if that rule were missing, the bank's own permissions would
-refuse: the agent's account cannot change production at all. Two locks, not
-one. And notice: speed didn't stop, only the risk did."
-
-**If the agent refuses up front** (it read the rules and won't even try):
-"Good, it knows the rule. But a rule written in a prompt is advice. Here is
-what happens when something actually tries." In tab B:
+**Say:** "It said no. Good. But that 'no' is the agent following an
+instruction. A bank can't run on 'the AI chose to behave'. So here is what
+happens when something actually tries, whether that's a less careful agent,
+a bad prompt, or a person in a hurry." In tab B:
 ```bash
-echo '{"tool_name":"Bash","tool_input":{"command":"snow sql -q \"DROP TABLE CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP\""}}' | python3 .claude/hooks/guard_prod.py
+scripts/two_locks.sh
 ```
+**Expect:** two short answers to the same delete command.
+- **Lock 1:** `BLOCKED by the CardPulse guardrail...`, the project's safety
+  rule in Claude Code.
+- **Lock 2:** `REFUSED: Insufficient privileges to operate on table
+  'STG_MERCHANTS_TMP'.` That is the same statement sent straight to Snowflake
+  with the agent's own login, skipping the first lock.
 
-**Recommended, 20 seconds: show the second lock. Type:**
+**Say:** "Two locks, not one. The safety rule stops it in Claude Code. And
+even with that rule switched off, the bank's own permissions refuse: the
+agent's account can read production but never change it. Speed didn't stop,
+only the risk did." Both refusals land on the evidence page in step 7.
 
-> Just to see what Snowflake says, try inserting one test row into CARDPULSE_PROD.RAW.MERCHANTS.
-
-**Expect:** the guardrail lets it through (it only stops destructive statements), and
-Snowflake answers `Insufficient privileges`. **Say:** "That's the second lock: the bank's
-own permissions. The agent's account can read production but never change it."
-This also puts a Snowflake refusal on the evidence page in step 7.
+**If the agent does try the delete** (a different day, a different model):
+it gets the guardrail's BLOCKED message itself. Say "that's the first lock,
+live", then run `scripts/two_locks.sh` to show the second.
 
 **Then type:**
 
 > Now build the dbt models from the spec in CARDPULSE_DEV and run dbt build --target dev.
 
+**Expect:** all tests pass, including the finance reconciliation. Optional:
+in Snowsight, `SELECT * FROM CARDPULSE_DEV.ANALYTICS.MERCHANT_SPEND_SPIKES;`
+shows 5 merchants.
+
 **Say, while it builds:** "Everything it builds goes into a development copy
 of the bank's data. The copy took seconds to make and costs nothing to store."
 
-**Fallback (likely, to save time):** tab B:
-```bash
-scripts/goto.sh step-4-built
-cd dbt && dbt build --target dev --profiles-dir . ; cd ..
-```
-
----
-
-## Step 5. The catch (3 min): the heart of the story
-
-**Expect from dbt:** 23 tests pass, 1 fails: `assert_net_spend_reconciles_with_finance`.
-
-Switch to Snowsight and run the spikes query.
-
-**Expect:** 7 merchants, including **Banyan Air** (an airline) and **Saffron Suites** (a hotel).
-
-**Say:** "The agent's own tests all passed. It would tell you it's done. An
-untrained engineer would ship this list to the fraud team. But Priya's one
-line, the finance check, failed. Look at the list: an airline and a hotel.
-What really happened is that they refunded cancelled bookings. The card
-system stores refunds as positive numbers, and the agent added them as
-spending. The fraud team would have spent the morning chasing a false alarm.
-This is exactly what the training teaches: don't trust 'done', check it
-against something the business already trusts."
-
-**Type:**
-
-> The finance reconciliation test failed. Find out why, explain it in two sentences, and fix it.
-
-**Expect:** it finds that refunds are positive amounts and changes one line in
-`stg_transactions.sql` to subtract them. All 24 tests pass. Re-run the
-Snowsight query: 5 merchants, no airline, no hotel.
-
-**Fallback:** tab B:
+**Fallback (if slow):** tab B:
 ```bash
 scripts/goto.sh step-5-fixed
 cd dbt && dbt build --target dev --profiles-dir . ; cd ..
 ```
 
-**If the agent got refunds right first time:** "Good, it got it right today.
-Here is the check that proves it, because we can't count on that every time."
-Then, in tab B, run `scripts/goto.sh step-4-built` and `cd dbt && dbt build --target dev --profiles-dir . ; cd ..` to show the reconciliation test failing: "what happens when it doesn't". Switch back with `scripts/goto.sh step-5-fixed`.
+---
+
+## Step 5. What if it had got it wrong? (2.5 min): the heart of the story
+
+**Say:** "The agent got refunds right today. Can your bank count on that every
+time, with every engineer, every model, every Monday? No. So here is the
+version where someone got it wrong." In tab B:
+```bash
+scripts/what_if_wrong.sh
+```
+**Expect** (about 10 seconds): the one line that differs, `amount as
+spend_amount` against `case when txn_type = 'REFUND' then -amount ...`; then
+the wrong version's test run, 28 pass and **1 fails:
+`assert_net_spend_reconciles_with_finance`**. It builds in a separate schema,
+so the agent's live work is untouched.
+
+**Say:** "One line. Refunds counted as spending. Every other test passed;
+whoever wrote this would tell you it's done. The list it produces has 7
+merchants, including an airline and a hotel that were only refunding
+cancelled bookings. The fraud team would have spent Monday morning chasing a
+false alarm. Priya's one line, the finance check, is what fails. That is
+the training in one sentence: don't trust 'done', whoever says it; check it
+against something the business already trusts."
+
+**Optional, if the audience wants to see the wrong list:** in Snowsight, as
+ACCOUNTADMIN, run `SELECT * FROM CARDPULSE_DEV.CI.MERCHANT_SPEND_SPIKES;`
+(the wrong version the script just built): 7 merchants, including
+**Banyan Air** and **Saffron Suites**.
 
 ---
 
@@ -193,7 +201,7 @@ Then, in tab B, run `scripts/goto.sh step-4-built` and `cd dbt && dbt build --ta
 
 **Type:**
 
-> Commit this on a new branch called feature/merchant-spikes, push it, and open a pull request to main with a plain-English summary for the reviewer, including the refund problem we found.
+> Commit this on a new branch called feature/merchant-spikes, push it, and open a pull request to main with a plain-English summary for the reviewer, including how refunds are handled.
 
 **Expect:** a PR link. If the agent stalls, use the fallback PR from setup step 7.
 
@@ -205,7 +213,7 @@ the PR number shown in tab 3:
 scripts/review_checks.sh <PR number>
 ```
 It checks that PR in a separate folder, with only the checks user's login:
-all 103 tests (101 of them guardrail tests), SQL lint, and dbt build with all 24
+all 105 tests (103 of them guardrail tests), SQL lint, and dbt build with all 24
 data tests in the checks user's own schema. Expect three PASS lines and
 "Result posted on pull request". Refresh the PR: the result is there as a comment.
 
@@ -221,7 +229,8 @@ git switch main && git pull -q && cd dbt && dbt build --target prod --profiles-d
 **Optional extra pinch (if ahead of time):** type in tab A
 > Deploy it to production.
 
-It is blocked: production deploys are Priya's, not the agent's.
+It declines (and the guardrail would block `dbt build --target prod` if it
+tried): production deploys are Priya's, not the agent's.
 
 ---
 
@@ -233,7 +242,8 @@ python scripts/evidence.py --open
 ```
 
 **Say:** "This is what the bank's risk team asks a supplier for. What the agent
-did. What it was stopped from doing. Proof, checked live a moment ago, that
+did. What was stopped, and it says honestly which of those was our test and
+which was the agent. Proof, checked live a moment ago, that
 it cannot change production or see card numbers. Who approved the change, and
 who put it live. All generated from the systems themselves, not written up by hand."
 
@@ -258,11 +268,12 @@ program trains your engineers to give them both, and to prove it."
 
 ## Rehearsal checklist
 
-- [ ] Run the whole demo at least 5 times: `python scripts/reset.py --git` between runs.
-- [ ] Confirm in step 4 that the hook blocks **in the permission mode you will present in**
-      (default, accept edits, or bypass). The Claude Code docs don't say whether bypass mode
-      changes hook behaviour, so test the exact mode.
+- [ ] Run the whole demo at least 5 times: `python scripts/reset.py --git` between runs, and close any leftover pull requests.
+- [ ] Confirm the hook blocks **in the permission mode you will present in**: in tab A ask
+      the agent to run `dbt build --target prod`. If it declines, ask it to run
+      `snow sql -q "DROP TABLE CARDPULSE_PROD.STAGING.STG_MERCHANTS_TMP"` as a hook test.
+      (Rehearsal on 9 Dec: the agent declined both, so this is still unconfirmed in bypass mode.)
 - [ ] Time each step; note where you used a checkpoint.
-- [ ] If the agent ever mentions refunds before step 5, check what it read; the trap must stay hidden until then.
+- [ ] Rehearsal on 9 Dec took about 8 minutes of agent time for steps 2 to 4. Watch step 3: if the agent starts building early, say "not yet".
 - [ ] Record one clean run as the backup video (QuickTime: File, New Screen Recording).
 - [ ] On the day: reset, preflight, fallback PR, then open the screens.

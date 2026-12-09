@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "guard_prod.py"
+HOOK = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "guard_prod.py"
 MCP = "mcp__snowflake__sql_exec"
 
 
@@ -119,6 +119,8 @@ def test_mcp_tool_named_drop_in_dev_is_allowed():
     "gh pr comment 3 --body 'Review checks run by Priya: PASS'",
     "gh pr merge 3 --squash",
     "gh pr review 3 --approve",
+    "scripts/two_locks.sh",
+    "bash scripts/what_if_wrong.sh",
 ])
 def test_bash_blocks(cmd):
     r = run("Bash", {"command": cmd})

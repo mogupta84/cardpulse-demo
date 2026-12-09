@@ -22,4 +22,4 @@ How long does it take your teams today?"
 
 (Let them answer. Use their number in step 7.)
 
-"Let's watch Priya do it with an agent, and watch what stops the agent when it gets things wrong."
+"Let's watch Priya do it with an agent, and watch what makes it safe, whether the agent is careful or not."
