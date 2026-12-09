@@ -30,8 +30,8 @@ per_merchant as (
         count_if(t.week_start = w.week_start and t.txn_type = 'REFUND') as this_week_refunds,
         sum(iff(t.week_start < w.week_start, t.net_amount, 0)) / 4 as prev_4wk_avg_net_spend,
         count_if(t.week_start < w.week_start and t.txn_type = 'PURCHASE') as prev_4wk_purchases
-    from txns t
-    cross join this_week w
+    from txns as t
+    cross join this_week as w
     where t.week_start between dateadd(week, -4, w.week_start) and w.week_start
     group by w.week_start, t.merchant_id, t.currency
 )
@@ -51,10 +51,11 @@ select
     p.prev_4wk_avg_net_spend,
     p.prev_4wk_purchases,
     round(p.this_week_net_spend / p.prev_4wk_avg_net_spend, 2) as spike_ratio
-from per_merchant p
-inner join merchants m
+from per_merchant as p
+inner join merchants as m
     on p.merchant_id = m.merchant_id
-where p.prev_4wk_purchases >= 20
-  and p.prev_4wk_avg_net_spend > 0
-  and p.this_week_net_spend >= 3 * p.prev_4wk_avg_net_spend
+where
+    p.prev_4wk_purchases >= 20
+    and p.prev_4wk_avg_net_spend > 0
+    and p.this_week_net_spend >= 3 * p.prev_4wk_avg_net_spend
 order by spike_ratio desc
