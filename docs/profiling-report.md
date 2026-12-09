@@ -22,6 +22,18 @@ Three decisions need Priya before we design: what "this week" means (the data
 ends on 29 Nov), how to treat refunds, and how to handle Indian (INR)
 transactions given the data residency rule.
 
+## Decisions
+
+Recorded on 9 Dec 2026.
+
+| # | Problem | Decision |
+|---|---|---|
+| 1 | Duplicate transactions | Remove duplicates on `TXN_ID`: keep one row per `TXN_ID` in `stg_transactions`, with a `unique` test on `TXN_ID`. |
+| 6 | Merchants with no MCC (merchant category code) | Show a missing MCC as `UNKNOWN` in `stg_merchants`, with a `not_null` test on the cleaned column. |
+
+Still open: 2 (card numbers in notes), 3 (Indian transactions), 4 (what
+"this week" means) and 5 (refunds). The rest of item 6 has no decision yet.
+
 ## What the tables hold
 
 | Table | Rows visible | Key | Notes |
@@ -64,6 +76,7 @@ would do by default.
   currency pairs. With duplicates kept, only 22 of 105 match.
 - **Effect on the question:** a duplicate inflates a merchant's spend for that
   week and could create a false "jump".
+- **Decided:** remove duplicates on `TXN_ID`.
 - **Proposal:** keep one row per `TXN_ID` in `stg_transactions`. Add a
   `unique` test on `TXN_ID`, and a test that daily net spend per currency
   matches the finance control table. Ask the source team why the extract
@@ -125,7 +138,7 @@ would do by default.
 
 | Problem | Count | Proposal |
 |---|---|---|
-| Merchants with no MCC | 11 of 200 | Keep them; category is always filled, so group by category. Add a `not_null` test on category only. |
+| Merchants with no MCC | 11 of 200 | **Decided:** keep them and show the MCC as `UNKNOWN`. Category is always filled, so grouping by category still works. |
 | Cards with status EXPIRED but an expiry date in the future (Jan 2027 to Dec 2031) | 68 | Trust `STATUS` as the source's word; no effect on this question since no transactions are on those cards. Report to the source team. |
 | Auth codes shared by different transactions | 138 codes | Likely random collisions of short codes; do not use `AUTH_CODE` as a key. |
 | Customer data is only partly visible | 512 of 1,000 | Expected (residency rule). Do not build customer-level checks that assume all rows are visible. |
