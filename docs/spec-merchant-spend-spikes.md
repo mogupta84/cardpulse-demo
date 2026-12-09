@@ -78,8 +78,8 @@ no customer data.
 Each becomes a dbt test.
 
 1. `TXN_ID` is unique in `stg_transactions`.
-2. Daily net spend and purchase count per currency in `stg_transactions`
-   match `CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL` exactly.
+2. Daily purchase count per currency in `stg_transactions` matches
+   `CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL` exactly.
 3. Every output row has `this_week_spend >= 3 * prev_4wk_avg_spend`.
 4. Every output row has `prev_4wk_purchases >= 20`.
 5. No merchant that meets both rules is missing from the output.
@@ -94,6 +94,31 @@ Each becomes a dbt test.
     29 Nov 2026): exactly 5 merchants are flagged, M00167, M00198, M00179,
     M00120 and M00195. M00119 must not be flagged: its spend ratio is 5.30,
     but it had only 9 purchases in the previous 4 weeks.
+13. Net spend (purchases minus refunds) per day and currency in
+    `stg_transactions` matches `net_spend` in
+    `CARDPULSE_DEV.RAW.FINANCE_DAILY_CONTROL` within 0.01%. Every day and
+    currency in the control table must be present in our data, and the
+    other way round.
+
+### How each criterion is tested
+
+| # | dbt test |
+|---|---|
+| 1 | `unique` on `stg_transactions.txn_id` |
+| 2 | `tests/assert_purchase_count_matches_finance_control.sql` |
+| 3 | `expression_is_true` on `merchant_spend_spikes` |
+| 4 | `expression_is_true` on `merchant_spend_spikes` |
+| 5 | `tests/assert_no_qualifying_merchant_missing.sql` (recomputes the rule a second way) |
+| 6 | `unique` and `not_null` on `merchant_spend_spikes.merchant_id` |
+| 7 | `not_null` and `accepted_values` on `merchant_spend_spikes.currency` |
+| 8 | `not_null` and `expression_is_true` on `stg_merchants.mcc` |
+| 9 | `expression_is_true` on `merchant_spend_spikes.week_start` |
+| 10 | `tests/assert_transactions_are_fresh.sql` (warning, not failure) |
+| 11 | `tests/assert_no_card_notes_or_customer_columns.sql` |
+| 12 | `tests/assert_known_answer_week_of_2026_11_23.sql` |
+| 13 | `tests/assert_net_spend_matches_finance_control.sql` |
+
+Paths under `tests/` are in the dbt project, `dbt/tests/`.
 
 ## Open questions for Priya
 

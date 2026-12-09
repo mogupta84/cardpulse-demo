@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: >
+      Card transactions from the card system, one row per txn_id. The source
+      delivers some rows twice; duplicates are removed on txn_id. Amounts are
+      positive for both purchases and refunds and are in the transaction's own
+      currency.
+    columns:
+      - name: txn_id
+        description: Transaction ID. Unique after removing duplicates.
+        data_tests:
+          - unique        # acceptance criterion 1
+          - not_null
+      - name: card_id
+        description: Card used for the transaction.
+        data_tests:
+          - not_null
+      - name: merchant_id
+        description: Merchant where the transaction happened.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_merchants')
+                field: merchant_id
+      - name: txn_ts
+        description: Time of the transaction.
+        data_tests:
+          - not_null
+      - name: txn_date
+        description: Date of the transaction.
+      - name: txn_week_start
+        description: Monday of the transaction's week.
+      - name: txn_type
+        description: PURCHASE or REFUND. The amount is always positive; this column carries the sign.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['PURCHASE', 'REFUND']
+      - name: amount
+        description: Amount in the transaction's own currency, always positive.
+        data_tests:
+          - not_null
+          - expression_is_true:
+              arguments:
+                expression: "amount > 0"
+      - name: currency
+        description: Currency of the amount.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['AED', 'INR', 'SGD']
+      - name: channel
+        description: POS, CONTACTLESS or ECOM.
+      - name: auth_code
+        description: Authorisation code. Not unique; do not use as a key.

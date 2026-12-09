@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: merchant_spend_spikes
+    description: >
+      Merchants whose purchase spend this week is at least 3 times their
+      average weekly spend over the previous 4 weeks, among merchants with at
+      least 20 purchases in those 4 weeks. "This week" is the latest Monday to
+      Sunday week with data. Refunds are excluded from spend and shown for
+      context. Amounts are in the row's currency. Spec:
+      docs/spec-merchant-spend-spikes.md.
+    data_tests:
+      - expression_is_true:    # acceptance criterion 3
+          arguments:
+            expression: "this_week_spend >= 3 * prev_4wk_avg_spend"
+      - expression_is_true:    # acceptance criterion 4
+          arguments:
+            expression: "prev_4wk_purchases >= 20"
+      - expression_is_true:    # acceptance criterion 9
+          arguments:
+            expression: "dayofweekiso(week_start) = 1"
+    columns:
+      - name: week_start
+        description: Monday of this week.
+        data_tests:
+          - not_null
+      - name: data_through
+        description: Latest transaction date included.
+      - name: merchant_id
+        description: Merchant ID.
+        data_tests:
+          - unique      # acceptance criterion 6
+          - not_null    # acceptance criterion 6
+      - name: merchant_name
+        description: Merchant name.
+      - name: category
+        description: Merchant category.
+      - name: mcc
+        description: Merchant category code, or UNKNOWN.
+      - name: country
+        description: Merchant country code.
+      - name: city
+        description: Merchant city.
+      - name: currency
+        description: Currency of every amount in the row.
+        data_tests:
+          - not_null    # acceptance criterion 7
+          - accepted_values:    # acceptance criterion 7
+              arguments:
+                values: ['AED', 'INR', 'SGD']
+      - name: this_week_spend
+        description: Sum of purchase amounts this week.
+      - name: this_week_purchases
+        description: Number of purchases this week.
+      - name: prev_4wk_avg_spend
+        description: Purchase spend over the previous 4 weeks divided by 4.
+      - name: prev_4wk_purchases
+        description: Number of purchases over the previous 4 weeks.
+      - name: spend_ratio
+        description: this_week_spend divided by prev_4wk_avg_spend, 2 decimals.
+      - name: this_week_refunds
+        description: Sum of refund amounts this week, for context only.

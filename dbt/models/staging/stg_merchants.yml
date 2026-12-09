@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: stg_merchants
+    description: >
+      Merchant reference data, one row per merchant. A missing MCC (merchant
+      category code) is shown as UNKNOWN.
+    columns:
+      - name: merchant_id
+        description: Merchant ID.
+        data_tests:
+          - unique
+          - not_null
+      - name: merchant_name
+        description: Merchant name.
+      - name: mcc
+        description: Merchant category code, 4 digits, or UNKNOWN when the source has none.
+        data_tests:
+          - not_null    # acceptance criterion 8
+          - expression_is_true:    # acceptance criterion 8
+              arguments:
+                expression: "mcc = 'UNKNOWN' or regexp_like(mcc, '^[0-9]{4}$')"
+      - name: category
+        description: Merchant category.
+        data_tests:
+          - not_null
+      - name: country
+        description: Merchant country code.
+      - name: city
+        description: Merchant city.
