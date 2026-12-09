@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: One row per card transaction, duplicates removed. spend_amount is the transaction's contribution to net spend.
+    columns:
+      - name: txn_id
+        description: Transaction id from the card system.
+        data_tests:
+          - unique
+          - not_null
+      - name: merchant_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_merchants')
+                field: merchant_id
+      - name: txn_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PURCHASE", "REFUND"]
+      - name: amount
+        data_tests:
+          - not_null
+      - name: spend_amount
+        description: Contribution to net spend, in the transaction's currency.
+        data_tests:
+          - not_null
+      - name: week_start
+        description: Monday of the transaction's week.
+        data_tests:
+          - not_null
+
+  - name: stg_merchants
+    description: One row per merchant. Missing category codes are UNKNOWN.
+    columns:
+      - name: merchant_id
+        data_tests:
+          - unique
+          - not_null
+      - name: mcc
+        data_tests:
+          - not_null
