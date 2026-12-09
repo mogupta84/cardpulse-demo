@@ -38,7 +38,8 @@ GRANT USAGE ON WAREHOUSE CARDPULSE_WH TO ROLE CARDPULSE_CI_ROLE;
 GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE AGENT_ROLE;
 
 -- Let the presenter switch to every demo role in Snowsight.
-SET presenter = CURRENT_USER();
+-- Quoted so a lowercase username (common on trial accounts) is kept as is.
+SET presenter = '"' || CURRENT_USER() || '"';
 GRANT ROLE CARDPULSE_ADMIN     TO USER IDENTIFIER($presenter);
 GRANT ROLE CARDPULSE_ANALYST   TO USER IDENTIFIER($presenter);
 GRANT ROLE CARDPULSE_IN_REGION TO USER IDENTIFIER($presenter);
