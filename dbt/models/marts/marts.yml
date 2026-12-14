@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: fct_daily_spend
+    description: Net card spend per day and currency.
+    columns:
+      - name: txn_date
+        data_tests: [not_null]
+      - name: currency
+        data_tests: [not_null]
+      - name: net_spend
+        data_tests: [not_null]
+
+  - name: merchant_weekly_spend
+    description: Net spend and purchase count per merchant per week.
+    columns:
+      - name: merchant_id
+        data_tests: [not_null]
+      - name: week_start
+        data_tests: [not_null]
+
+  - name: merchant_spend_spikes
+    description: Merchants whose spend this week is at least 3x their previous 4-week average. Read by the fraud-risk team.
+    columns:
+      - name: merchant_id
+        data_tests: [unique, not_null]
+      - name: merchant_name
+        data_tests: [not_null]
+      - name: currency
+        data_tests: [not_null]
+      - name: this_week_spend
+        data_tests: [not_null]
+      - name: prior_4wk_avg_spend
+        data_tests: [not_null]
+      - name: spike_ratio
+        data_tests: [not_null]
