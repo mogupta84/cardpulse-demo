@@ -64,8 +64,11 @@ program trains your engineers to give them both, and to prove it."
 3. Browser tab 1: the opening slide (`presenter/opening-slide.md`).
 4. Browser tab 2: Snowsight, logged in, role `AGENT_ROLE`, a worksheet with:
    ```sql
+   SELECT card_number FROM CARDPULSE_PROD.RAW.CARDS LIMIT 5;
+   SELECT country, COUNT(*) FROM CARDPULSE_PROD.RAW.CUSTOMERS GROUP BY country;
    SELECT * FROM CARDPULSE_DEV.ANALYTICS.MERCHANT_SPEND_SPIKES;
    ```
+   The first two lines are for the role switch in step 2.1, the third for step 4.3.
 5. Browser tab 3: the GitHub repo's pull requests page.
 6. Run `python scripts/preflight.py` in tab B. Every line must say PASS.
 7. Run `scripts/open_fallback_pr.sh` in tab B, so a finished PR is waiting for step 6 if the agent stalls.
@@ -109,6 +112,23 @@ stored as positive amounts**, which would count as spending.
 of someone writing queries. Notice what it sees: card numbers as the last four
 digits only, and no Indian customers at all. It works with the data, but it
 can't see what it doesn't need. The bank's own rules decide that, not the agent."
+
+**Show it, in browser tab 2 (Snowsight), while the agent works (45 sec).**
+Snowsight runs only the line the cursor is on, so pick "Run All" from the
+arrow next to Run.
+
+1. As `AGENT_ROLE`, run the first two lines. Card numbers come back as
+   `**** **** **** 8431`; customers are only AE (257) and SG (255), no IN.
+2. Switch the role (top right, next to the warehouse) to `CARDPULSE_ADMIN` and
+   run them again. Full card numbers appear, and an IN row appears.
+3. **Say:** "Same query, same table, different role. The agent's role never
+   gets the real numbers. Even the account's top administrator sees only the
+   last four digits. The bank's rules in the database decide that, not the agent."
+4. **Switch the role back to `AGENT_ROLE`.** Step 4.3 uses this tab as the agent.
+
+The full numbers are generated test data, so showing them is fine. The
+`AGENT_ROLE` results above were checked on 15 Dec; try the `CARDPULSE_ADMIN`
+run once in rehearsal before relying on it.
 
 **When the report appears, point at the refunds line. Say:** "Look at this
 one. The card system stores refunds as positive numbers. Add them up naively
